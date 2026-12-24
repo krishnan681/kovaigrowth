@@ -70,19 +70,21 @@ import { ImageLightboxModal } from '../../components/modals/ImageLightboxModal';
 import { Modal } from '../../components/modals/Modal';
 
 const PAGE_SIZE = 15;
+const BIZ_PAGE_SIZE_OPTIONS = [15, 50, 100];
 
-function AdminPaginationBar({ page, totalPages, totalCount, label = 'records', onPageChange }) {
+function AdminPaginationBar({ page, totalPages, totalCount, label = 'records', pageSizeOverride = null, onPageChange }) {
   return (
     <Pagination
       page={page}
       totalPages={totalPages}
       totalCount={totalCount}
       pageSize={
-        label === 'audit entries'
+        pageSizeOverride ||
+        (label === 'audit entries'
           ? 25
           : ['businesses', 'claim requests', 'staged rows'].includes(label)
           ? PAGE_SIZE
-          : 20
+          : 20)
       }
       itemLabel={label}
       onPageChange={onPageChange}
@@ -199,6 +201,7 @@ export function AdminDashboardPage() {
   const [bizSearch, setBizSearch] = useState('');
   const [bizStatusFilter, setBizStatusFilter] = useState('all');
   const [bizPage, setBizPage] = useState(1);
+  const [bizPageSize, setBizPageSize] = useState(PAGE_SIZE);
   const [claimStatusFilter, setClaimStatusFilter] = useState('pending');
   const [claimPage, setClaimPage] = useState(1);
   const [prodPage, setProdPage] = useState(1);
@@ -267,7 +270,7 @@ export function AdminDashboardPage() {
           status: effectiveStatus,
           query: activeTab === 'businesses' ? bizSearch : '',
           page: bizPage,
-          pageSize: PAGE_SIZE
+          pageSize: bizPageSize
         }).then((res) => setCompanyPageData(res));
         if (activeTab === 'overview') {
           tabPromise = Promise.all([
@@ -381,6 +384,7 @@ export function AdminDashboardPage() {
     resolveCompanyStatusForTab,
     bizSearch,
     bizPage,
+    bizPageSize,
     claimStatusFilter,
     claimPage,
     prodPage,
@@ -459,6 +463,37 @@ export function AdminDashboardPage() {
       `Approved and verified ${cleanIds.length} selected listing(s).`,
       'Bulk Approval Complete'
     );
+  };
+
+  const handleApproveAllPending = async () => {
+    const activeQuery = activeTab === 'businesses' ? bizSearch.trim() : '';
+    setLoading(true);
+    try {
+      const res = await CompanyController.bulkApproveAllPending({
+        verify: true,
+        search: activeQuery
+      });
+      setSelectedCompanyIds([]);
+      await loadCoreAndActiveTab();
+      const approvedNum = Number(res?.approvedCount || 0);
+      const remainingNum = Number(res?.remainingPending || 0);
+      showToast({
+        type: 'success',
+        title: 'All Pending Approved',
+        message:
+          remainingNum > 0
+            ? `Approved ${approvedNum} pending listing(s). ${remainingNum} still pending — click again to continue.`
+            : `Approved and verified ${approvedNum} pending listing(s). They are now live in Explore Businesses.`
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Bulk Approval Failed',
+        message: err?.message || 'Unable to bulk approve pending listings.'
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleRejectSubmit = async (e) => {
@@ -634,32 +669,73 @@ export function AdminDashboardPage() {
 
     return (
       <div className="card card-body">
-        {selectableIds.length > 0 && (
-          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-2 border-bottom">
-            <label className="filter-checkbox mb-0 small fw-600">
-              <input
-                type="checkbox"
-                checked={selectableIds.length > 0 && selectedInPage.length === selectableIds.length}
-                onChange={(e) => {
-                  if (e.target.checked) {
-                    setSelectedCompanyIds((prev) => Array.from(new Set([...prev, ...selectableIds])));
-                  } else {
-                    setSelectedCompanyIds((prev) => prev.filter((id) => !selectableIds.includes(id)));
-                  }
-                }}
-              />
-              <span>Select all unapproved on page ({selectableIds.length})</span>
-            </label>
-            <button
-              type="button"
-              className="btn btn-green btn-sm"
-              disabled={selectedInPage.length === 0}
-              onClick={() => handleBulkApprove(selectedInPage)}
+        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-2 border-bottom">
+          <div className="d-flex align-items-center flex-wrap gap-3">
+            {selectableIds.length > 0 && (
+              <label className="filter-checkbox mb-0 small fw-600">
+                <input
+                  type="checkbox"
+                  checked={selectableIds.length > 0 && selectedInPage.length === selectableIds.length}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedCompanyIds((prev) => Array.from(new Set([...prev, ...selectableIds])));
+                    } else {
+                      setSelectedCompanyIds((prev) => prev.filter((id) => !selectableIds.includes(id)));
+                    }
+                  }}
+                />
+                <span>Select all unapproved on page ({selectableIds.length})</span>
+              </label>
+            )}
+            <select
+              aria-label="Listings per page"
+              className="form-control form-control-sm"
+              style={{ width: 'auto' }}
+              value={bizPageSize}
+              onChange={(e) => {
+                setBizPageSize(Number(e.target.value) || PAGE_SIZE);
+                setBizPage(1);
+              }}
             >
-              <CheckCircle2 size={14} /> Approve selected ({selectedInPage.length})
-            </button>
+              {BIZ_PAGE_SIZE_OPTIONS.map((sz) => (
+                <option key={sz} value={sz}>
+                  {sz} per page
+                </option>
+              ))}
+            </select>
           </div>
-        )}
+          <div className="d-flex align-items-center flex-wrap gap-2">
+            {selectableIds.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-outline-primary btn-sm"
+                disabled={selectedInPage.length === 0}
+                onClick={() => handleBulkApprove(selectedInPage)}
+              >
+                <CheckCircle2 size={14} /> Approve selected ({selectedInPage.length})
+              </button>
+            )}
+            {stats.pendingApprovals > 0 && ['overview', 'pending', 'businesses'].includes(activeTab) && (
+              <button
+                type="button"
+                className="btn btn-green btn-sm"
+                onClick={() =>
+                  setConfirmAction({
+                    title: 'Approve All Pending Listings',
+                    message: `This will approve and mark verified all ${stats.pendingApprovals} pending business listing(s)${
+                      activeTab === 'businesses' && bizSearch.trim() ? ` matching "${bizSearch.trim()}"` : ''
+                    } so they immediately go live in search results.`,
+                    confirmLabel: `Approve All (${stats.pendingApprovals})`,
+                    confirmVariant: 'btn-green',
+                    onConfirm: handleApproveAllPending
+                  })
+                }
+              >
+                <CheckCircle2 size={14} /> Approve All Pending ({stats.pendingApprovals})
+              </button>
+            )}
+          </div>
+        </div>
         {allowFilter && (
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
             <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
@@ -924,6 +1000,7 @@ export function AdminDashboardPage() {
           totalPages={pageObj.totalPages}
           totalCount={pageObj.totalCount}
           label="businesses"
+          pageSizeOverride={bizPageSize}
           onPageChange={setBizPage}
         />
       </div>
@@ -3072,11 +3149,20 @@ export function AdminDashboardPage() {
           onClose={() => setConfirmAction(null)}
           title={confirmAction?.title}
           message={confirmAction?.message}
-          confirmLabel="Delete"
-          confirmVariant="btn-danger"
+          confirmLabel={confirmAction?.confirmLabel || 'Delete'}
+          confirmVariant={confirmAction?.confirmVariant || 'btn-danger'}
           onConfirm={async () => {
-            await confirmAction?.onConfirm();
-            setConfirmAction(null);
+            try {
+              await confirmAction?.onConfirm();
+            } catch (err) {
+              showToast({
+                type: 'error',
+                title: 'Action Failed',
+                message: err?.message || 'Unable to complete requested action.'
+              });
+            } finally {
+              setConfirmAction(null);
+            }
           }}
         />
 

@@ -191,6 +191,10 @@ export const CompanyController = {
     return companyService.bulkApproveCompanies(companyIds, verify);
   },
 
+  async bulkApproveAllPending(options) {
+    return companyService.bulkApproveAllPending(options);
+  },
+
   async setPaymentPlan(companyId, paymentPlan, paidUntil) {
     const patch = { paymentPlan };
     if (paidUntil !== undefined) patch.paidUntil = paidUntil;

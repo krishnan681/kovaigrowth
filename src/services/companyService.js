@@ -14,7 +14,8 @@ import {
   DEFAULT_TIMINGS,
   KEYWORD_LIMITS,
   LISTING_STATUSES,
-  PAYMENT_PLANS
+  PAYMENT_PLANS,
+  USER_ROLES
 } from '../utils/constants';
 import { maskPhoneLast5, slugify } from '../utils/formatHelper';
 import {
@@ -3118,6 +3119,115 @@ export const companyService = {
       approved += 1;
     }
     return approved;
+  },
+
+  async bulkApproveAllPending({ verify = true, search = '', maxBatch = 5000 } = {}) {
+    const cleanSearch = String(search || '').trim();
+    const safeMax = Math.max(1, Math.min(10000, Number(maxBatch) || 5000));
+
+    if (isSupabaseConfigured() && supabase) {
+      const { data, error } = await supabase.rpc('bulk_approve_all_pending', {
+        p_verify: Boolean(verify),
+        p_search: cleanSearch,
+        p_max_batch: safeMax
+      });
+
+      if (!error) {
+        return {
+          approvedCount: Number(data?.approvedCount || 0),
+          remainingPending: Number(data?.remainingPending || 0)
+        };
+      }
+
+      if (!isMissingRpcError(error)) {
+        throw buildSupabaseError('rpc:bulk_approve_all_pending', error, {
+          op: 'bulkApproveAllPending',
+          search: cleanSearch
+        });
+      }
+
+      // Graceful chunked fallback when 007_bulk_approve_all_pending.sql is not run yet
+      let approvedTotal = 0;
+      const CHUNK = 150;
+      while (approvedTotal < safeMax) {
+        let qBuilder = supabase
+          .from('companies')
+          .select('id')
+          .eq('status', LISTING_STATUSES.PENDING)
+          .order('created_at', { ascending: true })
+          .limit(Math.min(CHUNK, safeMax - approvedTotal));
+
+        if (cleanSearch) {
+          const safeQ = cleanSearch.replace(/[,()]/g, ' ').trim();
+          if (safeQ) {
+            qBuilder = qBuilder.or(
+              `name.ilike.%${safeQ}%,short_profile.ilike.%${safeQ}%,description.ilike.%${safeQ}%,email.ilike.%${safeQ}%`
+            );
+          }
+        }
+
+        const { data: pendingRows, error: fetchErr } = await qBuilder;
+        if (fetchErr) {
+          throw buildSupabaseError('table:companies', fetchErr, { op: 'bulkApproveAllPending.fallback' });
+        }
+        const batchIds = (pendingRows || []).map((r) => r.id).filter(Boolean);
+        if (batchIds.length === 0) break;
+
+        const batchApproved = await this.bulkApproveCompanies(batchIds, verify);
+        approvedTotal += batchApproved;
+        if (batchIds.length < CHUNK) break;
+      }
+
+      const { count: remainingCount } = await supabase
+        .from('companies')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', LISTING_STATUSES.PENDING);
+
+      return {
+        approvedCount: approvedTotal,
+        remainingPending: Number(remainingCount || 0)
+      };
+    }
+
+    await simulateDelay(140);
+    const store = mockDataService.getStore('bulk approve all pending');
+    const qLower = cleanSearch.toLowerCase();
+    const matching = store.companies.filter((c) => {
+      if (c.status !== LISTING_STATUSES.PENDING) return false;
+      if (!qLower) return true;
+      return (
+        String(c.name || '').toLowerCase().includes(qLower) ||
+        String(c.shortProfile || '').toLowerCase().includes(qLower) ||
+        String(c.description || '').toLowerCase().includes(qLower) ||
+        String(c.email || '').toLowerCase().includes(qLower)
+      );
+    });
+
+    const batch = matching.slice(0, safeMax);
+    const actor = authService.getCurrentUserSync();
+    for (const c of batch) {
+      c.status = LISTING_STATUSES.APPROVED;
+      c.rejectionReason = '';
+      c.correctionsRequested = false;
+      c.correctionNotes = '';
+      if (verify) {
+        c.isVerified = true;
+        c.verifiedBy = actor?.fullName || 'Admin';
+        c.verifiedAt = new Date().toISOString();
+      }
+      c.updatedAt = new Date().toISOString();
+      if (c.ownerId) {
+        const ownerUser = store.users.find((u) => u.id === c.ownerId);
+        if (ownerUser && ownerUser.role === USER_ROLES.CUSTOMER) {
+          ownerUser.role = USER_ROLES.OWNER;
+        }
+      }
+    }
+    mockDataService.notify();
+    return {
+      approvedCount: batch.length,
+      remainingPending: Math.max(0, matching.length - batch.length)
+    };
   },
 
   /**
