@@ -1,0 +1,133 @@
+.dashboard-shell {
+  background-color: var(--color-bg-page);
+  min-height: calc(100vh - var(--header-height));
+  padding: var(--space-6) 0 var(--space-12);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+/* Deep Forest Sidebar matching ind.zip dashboard.css */
+.dashboard-sidebar {
+  background-color: var(--color-primary-dark);
+  color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1rem;
+  position: sticky;
+  top: 90px;
+  box-shadow: var(--shadow-md);
+}
+
+.dashboard-sidebar-header {
+  padding-bottom: 0.9rem;
+  margin-bottom: 0.9rem;
+  border-bottom: 1px solid var(--footer-divider);
+}
+
+.dashboard-role-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  margin-bottom: 0.2rem;
+}
+
+.dashboard-user-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #FFFFFF;
+  word-break: break-word;
+}
+
+.dashboard-user-sub {
+  font-size: 0.76rem;
+  color: var(--color-text-on-dark-muted);
+  word-break: break-word;
+}
+
+.dashboard-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.dashboard-nav-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.66rem 0.85rem;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-on-dark-muted);
+  font-size: 0.885rem;
+  font-weight: 600;
+  text-align: left;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.dashboard-nav-btn:hover {
+  background-color: var(--dark-surface-chip);
+  color: #FFFFFF;
+}
+
+.dashboard-nav-btn.active {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-xs);
+}
+
+.dashboard-nav-badge {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.16rem 0.52rem;
+  border-radius: var(--radius-pill);
+}
+
+.dashboard-content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.dashboard-mobile-bar {
+  display: none;
+  margin-bottom: var(--space-4);
+}
+
+.stat-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 960px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-sidebar {
+    display: none;
+  }
+
+  .dashboard-sidebar.open-mobile {
+    display: block;
+    position: static;
+    margin-bottom: var(--space-4);
+  }
+
+  .dashboard-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
