@@ -86,11 +86,11 @@ export function AuthGate({
             </div>
             <h1 style={{ fontSize: '1.35rem', marginBottom: '0.4rem' }}>Sign In Required</h1>
             <p className="text-sm text-muted" style={{ marginBottom: '1.25rem' }}>
-              Please sign in with your Google account to access {title}.
+              Please sign in or create an account to access {title}.
             </p>
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
               <Link to="/login" className="btn btn-primary">
-                <LogIn size={16} /> Sign In with Google
+                <LogIn size={16} /> Sign In
               </Link>
               <Link to="/register" className="btn btn-outline">
                 Create Account

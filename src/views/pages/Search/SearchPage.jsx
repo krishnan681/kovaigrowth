@@ -3,8 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   Check,
   ChevronRight,
-  Clock,
-  Info,
+  ExternalLink,
   LayoutGrid,
   List,
   Map as MapIcon,
@@ -23,14 +22,17 @@ import {
 import { CategoryController } from '../../../controllers/CategoryController';
 import { CompanyController } from '../../../controllers/CompanyController';
 import { SearchController } from '../../../controllers/SearchController';
+import { useAuth } from '../../../hooks/useAuth';
 import { useSEO } from '../../../hooks/useSEO';
 import { maskPhoneLast5 } from '../../../utils/formatHelper';
+import { buildCompanyAddressMap } from '../../../utils/mapHelper';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ListSkeleton } from '../../components/common/LoadingSkeleton';
 import { Pagination } from '../../components/common/Pagination';
 import { CompanyCard } from '../../components/company/CompanyCard';
 import { CallModal } from '../../components/modals/CallModal';
 import { EnquiryModal } from '../../components/modals/EnquiryModal';
+import { SignInPromptModal } from '../../components/modals/SignInPromptModal';
 import { FilterSidebar } from '../../components/search/FilterSidebar';
 import { SearchBar } from '../../components/search/SearchBar';
 import './SearchPage.css';
@@ -49,43 +51,12 @@ const INITIAL_FILTERS = {
   trustedOnly: false,
   productServiceQuery: '',
   minRating: 0,
-  openNowOnly: false,
   sortBy: 'relevance',
   shuffleSeed: 101,
   useAIIntent: true,
   page: 1,
   pageSize: 20
 };
-
-const HUB_COORDS = [
-  { match: 'rs puram', x: 24, y: 42 },
-  { match: 'saibaba', x: 20, y: 24 },
-  { match: 'gandhipuram', x: 46, y: 34 },
-  { match: 'avinashi', x: 74, y: 24 },
-  { match: 'peelamedu', x: 63, y: 38 },
-  { match: 'singanallur', x: 68, y: 62 },
-  { match: 'kurichi', x: 34, y: 64 },
-  { match: 'saravanampatti', x: 56, y: 16 },
-  { match: 'kalapatti', x: 76, y: 18 },
-  { match: 'sulur', x: 84, y: 50 },
-  { match: 'thudiyalur', x: 30, y: 16 },
-  { match: 'pollachi', x: 42, y: 66 },
-  { match: 'mettupalayam', x: 16, y: 18 }
-];
-
-function getApproxMapCoords(company, idx) {
-  const area = String(company?.primaryBranch?.area || company?.primaryBranch?.city || '').toLowerCase();
-  const base = HUB_COORDS.find((h) => area.includes(h.match)) || {
-    x: 24 + ((idx * 17) % 58),
-    y: 20 + ((idx * 13) % 44)
-  };
-  // Slight deterministic spread when multiple companies share one hub
-  const angle = (idx * 137.5 * Math.PI) / 180;
-  const radius = idx === 0 ? 0 : Math.min(8, 2 + (idx % 4) * 1.8);
-  const x = Math.min(88, Math.max(12, Math.round(base.x + Math.cos(angle) * radius)));
-  const y = Math.min(68, Math.max(14, Math.round(base.y + Math.sin(angle) * radius)));
-  return { x, y };
-}
 
 function parsePositiveInt(val, fallback) {
   const num = Number.parseInt(String(val || ''), 10);
@@ -94,6 +65,7 @@ function parsePositiveInt(val, fallback) {
 
 export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
 
   const [filters, setFilters] = useState(() => {
     const rawKw = searchParams.get('kw') || '';
@@ -123,6 +95,7 @@ export function SearchPage() {
   const [selectedMapCompanyId, setSelectedMapCompanyId] = useState(null);
   const [enquiryCompany, setEnquiryCompany] = useState(null);
   const [callState, setCallState] = useState({ company: null, channel: 'call' });
+  const [authPromptCompany, setAuthPromptCompany] = useState(null);
   const searchSeqRef = useRef(0);
 
   const activeHeadlineTerm =
@@ -269,16 +242,11 @@ export function SearchPage() {
   if (filters.businessType) activeChips.push({ key: 'businessType', label: filters.businessType });
   if (filters.verifiedOnly) activeChips.push({ key: 'verifiedOnly', label: 'Verified' });
   if (filters.trustedOnly) activeChips.push({ key: 'trustedOnly', label: 'Trusted' });
-  if (filters.openNowOnly) activeChips.push({ key: 'openNowOnly', label: 'Open Now' });
   if (filters.minRating > 0) activeChips.push({ key: 'minRating', label: `${filters.minRating}+ Rating` });
   if (filters.productServiceQuery) activeChips.push({ key: 'productServiceQuery', label: `Item: ${filters.productServiceQuery}` });
 
   const mapPins = useMemo(
-    () =>
-      (results.items || []).map((comp, idx) => ({
-        company: comp,
-        coords: getApproxMapCoords(comp, idx)
-      })),
+    () => (results.items || []).map((comp) => ({ company: comp })),
     [results.items]
   );
 
@@ -450,7 +418,7 @@ export function SearchPage() {
                           type="button"
                           className="filter-chip"
                           onClick={() => {
-                            if (chip.key === 'verifiedOnly' || chip.key === 'trustedOnly' || chip.key === 'openNowOnly') {
+                            if (chip.key === 'verifiedOnly' || chip.key === 'trustedOnly') {
                               updateFilters({ [chip.key]: false });
                             } else if (chip.key === 'minRating') {
                               updateFilters({ minRating: 0 });
@@ -477,7 +445,7 @@ export function SearchPage() {
                 )}
               </div>
 
-              {/* 4 Quick Filter Cards Row */}
+              {/* Quick Filter Cards Row */}
               <div className="search-quick-pills" role="region" aria-label="Quick listing filters">
                 <button
                   type="button"
@@ -506,17 +474,6 @@ export function SearchPage() {
                     <Check size={14} strokeWidth={2.8} aria-hidden="true" />
                   </span>
                   <span>Verified Businesses</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`quick-highlight-pill ${filters.openNowOnly ? 'active' : ''}`}
-                  onClick={() => updateFilters({ openNowOnly: !filters.openNowOnly })}
-                >
-                  <span className="qh-icon qh-icon-yellow">
-                    <Clock size={14} aria-hidden="true" />
-                  </span>
-                  <span>Open Now</span>
                 </button>
 
                 <button
@@ -584,100 +541,108 @@ export function SearchPage() {
                 />
               ) : viewMode === 'map' ? (
                 <div>
-                  <div className="map-view-panel" aria-label="Interactive Coimbatore schematic map preview">
-                    <div className="map-park-patch" style={{ width: '190px', height: '120px', left: '12%', top: '52%' }} />
-                    <div className="map-park-patch" style={{ width: '160px', height: '110px', right: '10%', top: '14%' }} />
-                    <div className="map-road" style={{ left: 0, right: 0, top: '40%', height: '14px', transform: 'rotate(-4deg)' }} />
-                    <div className="map-road" style={{ left: '44%', top: 0, bottom: 0, width: '12px', transform: 'rotate(8deg)' }} />
-                    <div className="map-road" style={{ left: 0, right: 0, top: '64%', height: '10px', transform: 'rotate(5deg)' }} />
-
-                    <span className="map-road-label" style={{ left: '8%', top: '36%' }}>DB Road, RS Puram</span>
-                    <span className="map-road-label" style={{ left: '42%', top: '10%' }}>Gandhipuram Hub</span>
-                    <span className="map-road-label" style={{ right: '8%', top: '32%' }}>Avinashi Road</span>
-                    <span className="map-road-label" style={{ right: '14%', bottom: '28%' }}>Trichy Rd, Singanallur</span>
-
-                    {mapPins.map(({ company, coords }) => {
-                      const isActive = activeMapPin?.company.id === company.id;
-                      const label = typeof company.rating === 'number'
-                        ? company.rating.toFixed(1)
-                        : company.name.slice(0, 12);
-                      return (
-                        <button
-                          key={company.id}
-                          type="button"
-                          className={`map-pin ${isActive ? 'active' : ''}`}
-                          style={{ left: `${coords.x}%`, top: `${coords.y}%` }}
-                          aria-label={`${company.name} in ${company.primaryBranch?.area || 'Coimbatore'}`}
-                          onClick={() => setSelectedMapCompanyId(company.id)}
-                        >
-                          <Star size={11} fill="currentColor" aria-hidden="true" />
-                          <span>{label}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="card border shadow-sm overflow-hidden mb-3" aria-label="Address map view for search results">
+                    <div className="p-2 px-3 bg-light border-bottom d-flex flex-wrap gap-2 align-items-center">
+                      <span className="text-xs fw-700 text-muted">Select Listing for Map:</span>
+                      {(results.items || []).map((comp) => {
+                        const isSelected = activeMapPin?.company.id === comp.id;
+                        return (
+                          <button
+                            key={comp.id}
+                            type="button"
+                            className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-outline bg-white'}`}
+                            onClick={() => setSelectedMapCompanyId(comp.id)}
+                          >
+                            <MapPin size={12} /> {comp.name}
+                          </button>
+                        );
+                      })}
+                    </div>
 
                     {activeMapPin && (() => {
                       const comp = activeMapPin.company;
-                      const areaLabel = [
-                        comp.primaryBranch?.area,
-                        comp.primaryBranch?.city !== comp.primaryBranch?.area ? comp.primaryBranch?.city : ''
-                      ]
-                        .filter(Boolean)
-                        .join(', ') || 'Coimbatore';
+                      const mapInfo = buildCompanyAddressMap(comp);
                       const masked = maskPhoneLast5(comp.phone);
                       return (
-                        <div className="map-info-card">
-                          <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
-                            <div className="min-w-0">
-                              <div className="small fw-600 text-primary">
-                                {comp.categories?.[0]?.name || comp.businessType} — {areaLabel}
-                              </div>
-                              <div className="fw-700 text-truncate">{comp.name}</div>
-                              <div className="small text-muted d-flex flex-wrap align-items-center gap-3">
-                                <span className="d-inline-flex align-items-center gap-1">
-                                  <MapPin size={12} aria-hidden="true" />
-                                  {areaLabel}, Coimbatore
-                                </span>
-                                {masked && (
-                                  <span className="d-inline-flex align-items-center gap-1 fw-600 text-dark">
-                                    <Phone size={12} className="text-primary" aria-hidden="true" />
-                                    {masked}
+                        <>
+                          <iframe
+                            key={`search-map-${comp.id}`}
+                            title={`Address map for ${comp.name}`}
+                            src={mapInfo.embedUrl}
+                            width="100%"
+                            height="380"
+                            style={{ border: 0, display: 'block' }}
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            allowFullScreen
+                          />
+                          <div className="p-3 bg-white border-top">
+                            <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+                              <div className="min-w-0">
+                                <div className="small fw-600 text-primary">
+                                  {comp.categories?.[0]?.name || comp.businessType}
+                                </div>
+                                <div className="fw-700 text-truncate">{comp.name}</div>
+                                <div className="small text-muted d-flex flex-wrap align-items-center gap-3">
+                                  <span className="d-inline-flex align-items-center gap-1">
+                                    <MapPin size={12} aria-hidden="true" />
+                                    {mapInfo.formattedAddress}
                                   </span>
+                                  {masked && (
+                                    <span className="d-inline-flex align-items-center gap-1 fw-600 text-dark">
+                                      <Phone size={12} className="text-primary" aria-hidden="true" />
+                                      {masked}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="d-flex flex-wrap gap-2 flex-shrink-0">
+                                <a
+                                  href={mapInfo.externalUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="btn btn-outline btn-sm"
+                                >
+                                  <ExternalLink size={13} aria-hidden="true" /> Open Map
+                                </a>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  onClick={() => {
+                                    CompanyController.recordClick(comp.id, 'call');
+                                    setCallState({ company: comp, channel: 'call' });
+                                  }}
+                                >
+                                  <Phone size={13} aria-hidden="true" /> Call
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-enquiry-soft btn-sm"
+                                  onClick={() => setEnquiryCompany(comp)}
+                                >
+                                  <Send size={13} aria-hidden="true" /> Enquiry
+                                </button>
+                                {user ? (
+                                  <Link to={`/company/${comp.slug}`} className="btn btn-outline btn-sm">
+                                    View Details
+                                  </Link>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline btn-sm"
+                                    onClick={() => setAuthPromptCompany(comp)}
+                                    title="Sign in to view business details"
+                                  >
+                                    View Details
+                                  </button>
                                 )}
                               </div>
                             </div>
-                            <div className="d-flex flex-wrap gap-2 flex-shrink-0">
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-sm"
-                                onClick={() => {
-                                  CompanyController.recordClick(comp.id, 'call');
-                                  setCallState({ company: comp, channel: 'call' });
-                                }}
-                              >
-                                <Phone size={13} aria-hidden="true" /> Call
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-enquiry-soft btn-sm"
-                                onClick={() => setEnquiryCompany(comp)}
-                              >
-                                <Send size={13} aria-hidden="true" /> Enquiry
-                              </button>
-                              <Link to={`/company/${comp.slug}`} className="btn btn-outline btn-sm">
-                                View Details
-                              </Link>
-                            </div>
                           </div>
-                        </div>
+                        </>
                       );
                     })()}
                   </div>
-
-                  <p className="small text-muted mt-2 mb-3 d-flex align-items-center gap-1">
-                    <Info size={14} aria-hidden="true" />
-                    <span>Schematic Coimbatore hub map preview for listings on this page. Select any pin to preview details.</span>
-                  </p>
 
                   <Pagination
                     page={results.page}
@@ -705,6 +670,8 @@ export function SearchPage() {
                           key={company.id}
                           company={company}
                           variant="list"
+                          requireAuthForDetails
+                          onGuestDetailsClick={(comp) => setAuthPromptCompany(comp)}
                           onEnquiryClick={(comp) => setEnquiryCompany(comp)}
                           onCallClick={(comp, ch) => setCallState({ company: comp, channel: ch || 'call' })}
                         />
@@ -717,6 +684,8 @@ export function SearchPage() {
                           key={company.id}
                           company={company}
                           variant="compact"
+                          requireAuthForDetails
+                          onGuestDetailsClick={(comp) => setAuthPromptCompany(comp)}
                           onEnquiryClick={(comp) => setEnquiryCompany(comp)}
                           onCallClick={(comp, ch) => setCallState({ company: comp, channel: ch || 'call' })}
                         />
@@ -819,6 +788,12 @@ export function SearchPage() {
         onClose={() => setCallState({ company: null, channel: 'call' })}
         company={callState.company}
         initialChannel={callState.channel}
+      />
+
+      <SignInPromptModal
+        isOpen={Boolean(authPromptCompany)}
+        onClose={() => setAuthPromptCompany(null)}
+        company={authPromptCompany}
       />
     </div>
   );

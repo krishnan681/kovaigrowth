@@ -442,7 +442,6 @@ export function BusinessDashboardPage() {
             {activeTab === 'overview' && (
               <>
                 <div className="stat-cards-grid">
-                  <StatCard label="Total Profile Views" value={company.profileViews} icon={Eye} />
                   <StatCard
                     label="Enquiries"
                     value={enquiries.length}

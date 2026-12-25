@@ -120,6 +120,10 @@
   color: var(--color-primary);
 }
 
+.company-card-locked {
+  cursor: pointer;
+}
+
 .fav-icon-btn {
   border: 1px solid var(--color-border);
   border-radius: 50%;

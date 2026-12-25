@@ -22,10 +22,12 @@ import { useToast } from '../../../hooks/useToast';
 import {
   BUSINESS_TYPES,
   DEFAULT_TIMINGS,
-  TN_CITIES
+  TN_CITIES,
+  USER_ROLES
 } from '../../../utils/constants';
 import { formatTime12h } from '../../../utils/timeHelper';
 import { validateImageUpload } from '../../../utils/validationHelper';
+import { AuthGate } from '../../components/common/AuthGate';
 import { StatusBadge } from '../../components/common/Badge';
 import { KeywordTierEditor } from '../../components/forms/KeywordTierEditor';
 import './RegisterBusinessPage.css';
@@ -295,11 +297,11 @@ export function RegisterBusinessPage() {
       });
       return;
     }
-    if (isLiveBackend && !user) {
+    if (!user) {
       showToast({
         type: 'error',
         title: 'Sign In Required',
-        message: 'Please sign in first so your business listing is linked to your owner account.'
+        message: 'Please sign in first before adding a business listing.'
       });
       return;
     }
@@ -361,109 +363,97 @@ export function RegisterBusinessPage() {
   const resolvedMapUrl =
     formData.address.mapUrl?.trim() ||
     (formData.address.latitude && formData.address.longitude
-      ? `https://www.openstreetmap.org/?mlat=${formData.address.latitude}&mlon=${formData.address.longitude}#map=15/${formData.address.latitude}/${formData.address.longitude}`
-      : `https://www.openstreetmap.org/search?query=${encodeURIComponent(
-          [formData.address.addressLine, formData.address.area, formData.address.city, 'Tamil Nadu']
+      ? `https://www.google.com/maps/search/?api=1&query=${formData.address.latitude},${formData.address.longitude}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+          [formData.company.name, formData.address.addressLine, formData.address.area, formData.address.city, 'Tamil Nadu']
             .filter(Boolean)
             .join(', ')
         )}`);
 
   if (createdCompany) {
     return (
-      <div className="wizard-page">
-        <div className="container wizard-shell">
-          <div className="wizard-card" style={{ textAlign: 'center', padding: '3.25rem 2rem' }}>
-            <CheckCircle2 size={54} color="var(--color-success)" style={{ margin: '0 auto 1rem' }} />
-            <div style={{ marginBottom: '0.65rem' }}>
-              <StatusBadge status={createdCompany.status || 'pending'} />
-            </div>
-            <h1 style={{ fontSize: '1.75rem', marginBottom: '0.6rem' }}>
-              {createdCompany.status === 'approved'
-                ? 'Business Published Live in Explore Businesses'
-                : 'Business Listing Submitted for Approval'}
-            </h1>
-            <p style={{ maxWidth: 560, margin: '0 auto 2rem' }}>
-              {createdCompany.status === 'approved' ? (
-                <>
-                  <strong>{createdCompany.name}</strong> is saved in <code>companies</code> as{' '}
-                  <strong>Approved</strong> and is visible in Explore Businesses right now.
-                </>
-              ) : (
-                <>
-                  <strong>{createdCompany.name}</strong> has been saved with <strong>Pending Review</strong>{' '}
-                  status. Public listings become visible in Search after admin verification and approval.
-                </>
-              )}
-            </p>
+      <AuthGate
+        allowedRoles={[USER_ROLES.CUSTOMER, USER_ROLES.OWNER, USER_ROLES.STAFF, USER_ROLES.ADMIN]}
+        title="List Your Business"
+      >
+        <div className="wizard-page">
+          <div className="container wizard-shell">
+            <div className="wizard-card" style={{ textAlign: 'center', padding: '3.25rem 2rem' }}>
+              <CheckCircle2 size={54} color="var(--color-success)" style={{ margin: '0 auto 1rem' }} />
+              <div style={{ marginBottom: '0.65rem' }}>
+                <StatusBadge status={createdCompany.status || 'pending'} />
+              </div>
+              <h1 style={{ fontSize: '1.75rem', marginBottom: '0.6rem' }}>
+                {createdCompany.status === 'approved'
+                  ? 'Business Published Live in Explore Businesses'
+                  : 'Business Listing Submitted for Approval'}
+              </h1>
+              <p style={{ maxWidth: 560, margin: '0 auto 2rem' }}>
+                {createdCompany.status === 'approved' ? (
+                  <>
+                    <strong>{createdCompany.name}</strong> is saved in <code>companies</code> as{' '}
+                    <strong>Approved</strong> and is visible in Explore Businesses right now.
+                  </>
+                ) : (
+                  <>
+                    <strong>{createdCompany.name}</strong> has been saved with <strong>Pending Review</strong>{' '}
+                    status. Public listings become visible in Search after admin verification and approval.
+                  </>
+                )}
+              </p>
 
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-              {createdCompany.status === 'approved' && (
-                <Link to="/search" className="btn btn-green">
-                  View in Explore Businesses
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                {createdCompany.status === 'approved' && (
+                  <Link to="/search" className="btn btn-green">
+                    View in Explore Businesses
+                  </Link>
+                )}
+                <Link to="/business-dashboard" className="btn btn-primary">
+                  Track in Owner Dashboard
                 </Link>
-              )}
-              <Link to="/business-dashboard" className="btn btn-primary">
-                Track in Owner Dashboard
-              </Link>
-              <Link to="/search" className="btn btn-outline">
-                Browse Approved Listings
-              </Link>
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => {
-                  setCreatedCompany(null);
-                  setFormData(INITIAL_STATE);
-                  setStep(1);
-                }}
-              >
-                Submit Another Business
-              </button>
+                <Link to="/search" className="btn btn-outline">
+                  Browse Approved Listings
+                </Link>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => {
+                    setCreatedCompany(null);
+                    setFormData(INITIAL_STATE);
+                    setStep(1);
+                  }}
+                >
+                  Submit Another Business
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </AuthGate>
     );
   }
 
   return (
-    <div className="wizard-page">
-      <div className="container wizard-shell">
-        <div className="wizard-header">
-          <h1 style={{ fontSize: '1.85rem', marginBottom: '0.35rem' }}>
-            Business Registration &amp; Data Entry
-          </h1>
-          <p className="mb-0">
-            Enter your company profile, branches, products, and certifications. New listings are submitted for admin review before appearing publicly.
-          </p>
-        </div>
-
-        {catError && (
-          <div className="alert alert-danger py-2 px-3 small mb-3" role="alert">
-            <strong>Category Load Error:</strong> {catError}
+    <AuthGate
+      allowedRoles={[USER_ROLES.CUSTOMER, USER_ROLES.OWNER, USER_ROLES.STAFF, USER_ROLES.ADMIN]}
+      title="List Your Business"
+    >
+      <div className="wizard-page">
+        <div className="container wizard-shell">
+          <div className="wizard-header">
+            <h1 style={{ fontSize: '1.85rem', marginBottom: '0.35rem' }}>
+              Business Registration &amp; Data Entry
+            </h1>
+            <p className="mb-0">
+              Enter your company profile, branches, products, and certifications. New listings are submitted for admin review before appearing publicly.
+            </p>
           </div>
-        )}
 
-        {isLiveBackend && !authLoading && !user && (
-          <div className="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <span className="small mb-0">
-              Sign in with Google before submitting so this listing is linked to your account.
-            </span>
-            <div className="d-flex gap-2">
-              <Link to="/login" className="btn btn-primary btn-sm">Sign In with Google</Link>
-              <Link to="/register" className="btn btn-outline btn-sm">Create Account</Link>
+          {catError && (
+            <div className="alert alert-danger py-2 px-3 small mb-3" role="alert">
+              <strong>Category Load Error:</strong> {catError}
             </div>
-          </div>
-        )}
-
-        <div className="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-          <span className="small mb-0">
-            New submissions start in <strong>Pending Approval</strong> status. If your business is already imported in the directory, do not create duplicates—business ownership verification will be available later.
-          </span>
-          <Link to="/search" className="btn btn-outline-primary btn-sm">
-            Check Directory First
-          </Link>
-        </div>
+          )}
 
         <div className="wizard-stepper" role="tablist" aria-label="Business data entry steps">
           {STEPS.map((s) => (
@@ -1473,7 +1463,8 @@ export function RegisterBusinessPage() {
             ? 'New submissions enter Pending Approval until reviewed by an administrator.'
             : 'Frontend demo mode: new submissions start with Pending status and can be approved from the Admin Dashboard.'}
         </p>
+        </div>
       </div>
-    </div>
+    </AuthGate>
   );
 }

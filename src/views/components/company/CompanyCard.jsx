@@ -1,35 +1,108 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, Heart, MapPin, MessageSquare, Phone, Send, Star, Tag } from 'lucide-react';
+import { Heart, MapPin, MessageSquare, Phone, Send, Star, Tag } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { useToast } from '../../../hooks/useToast';
 import { CompanyController } from '../../../controllers/CompanyController';
 import { maskPhoneLast5 } from '../../../utils/formatHelper';
 import { PaidPlanBadge, VerifiedBadge } from '../common/Badge';
+import { SignInPromptModal } from '../modals/SignInPromptModal';
 import './CompanyCard.css';
+
+function CompanyDetailTrigger({
+  canOpen,
+  to,
+  className,
+  onBlockedClick,
+  asDiv = false,
+  title,
+  children
+}) {
+  if (canOpen) {
+    return (
+      <Link to={to} className={className} title={title}>
+        {children}
+      </Link>
+    );
+  }
+
+  if (asDiv) {
+    return (
+      <div
+        className={`${className} company-card-locked`}
+        onClick={onBlockedClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') onBlockedClick(e);
+        }}
+        role="button"
+        tabIndex={0}
+        title={title || 'Sign in to view business details'}
+      >
+        {children}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={onBlockedClick}
+      title={title || 'Sign in to view business details'}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function CompanyCard({
   company,
   variant = 'grid',
+  requireAuthForDetails = false,
+  onGuestDetailsClick,
   onEnquiryClick,
   onCallClick
 }) {
   const { user, isLiveBackend, isFavourite, toggleFavourite } = useAuth();
   const { showToast } = useToast();
+  const [guestAuthModalOpen, setGuestAuthModalOpen] = useState(false);
 
   if (!company) return null;
 
+  const canOpenDetails = !requireAuthForDetails || Boolean(user);
+
+  const handleGuestDetailsClick = (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (onGuestDetailsClick) {
+      onGuestDetailsClick(company);
+    } else {
+      setGuestAuthModalOpen(true);
+    }
+  };
+
+  const fallbackAuthModal =
+    !onGuestDetailsClick && guestAuthModalOpen ? (
+      <SignInPromptModal
+        isOpen={guestAuthModalOpen}
+        onClose={() => setGuestAuthModalOpen(false)}
+        company={company}
+      />
+    ) : null;
+
   const fav = isFavourite(company.id);
-  const branch = company.primaryBranch;
+  const branch = company.primaryBranch || company.branches?.[0] || {};
   const primaryCat = company.categories?.[0]?.name || company.businessType;
   const maskedPhone = maskPhoneLast5(company.phone);
   const cleanField = (val) =>
     val && !['not provided', 'n/a', 'na', 'none', '-'].includes(String(val).trim().toLowerCase())
       ? String(val).trim()
       : '';
-  const cityPart = cleanField(branch.city) || 'Coimbatore';
-  const areaPart = cleanField(branch.area);
-  const districtPart = cleanField(branch.district);
+  const cityPart = cleanField(branch?.city) || 'Coimbatore';
+  const areaPart = cleanField(branch?.area);
+  const districtPart = cleanField(branch?.district);
   const locationText = [
     areaPart && areaPart.toLowerCase() !== cityPart.toLowerCase() ? areaPart : '',
     cityPart,
@@ -93,9 +166,16 @@ export function CompanyCard({
       .slice(0, 2);
 
     return (
-      <article className="card card-hover company-card search-grid-card">
+      <>
+        <article className="card card-hover company-card search-grid-card">
         <div className="company-card-cover-wrap">
-          <Link to={`/company/${company.slug}`} className="company-card-cover img-hover-zoom d-block">
+          <CompanyDetailTrigger
+            canOpen={canOpenDetails}
+            to={`/company/${company.slug}`}
+            className="company-card-cover img-hover-zoom d-block"
+            onBlockedClick={handleGuestDetailsClick}
+            asDiv
+          >
             {company.coverUrl && (
               <img
                 src={company.coverUrl}
@@ -103,7 +183,7 @@ export function CompanyCard({
                 loading="lazy"
               />
             )}
-          </Link>
+          </CompanyDetailTrigger>
 
           {coverStatusBadge}
 
@@ -119,9 +199,15 @@ export function CompanyCard({
         </div>
 
         <div className="company-card-body">
-          <Link to={`/company/${company.slug}`} className="company-title-link">
+          <CompanyDetailTrigger
+            canOpen={canOpenDetails}
+            to={`/company/${company.slug}`}
+            className="company-title-link"
+            onBlockedClick={handleGuestDetailsClick}
+            asDiv
+          >
             {company.name}
-          </Link>
+          </CompanyDetailTrigger>
 
           <div className="sg-meta-line text-xs">
             {typeof company.rating === 'number' && (
@@ -137,11 +223,6 @@ export function CompanyCard({
             <span className="text-muted d-inline-flex align-items-center gap-1 min-w-0 text-truncate">
               <MapPin size={11} className="text-primary flex-shrink-0" aria-hidden="true" />
               <span className="text-truncate">{locationText}</span>
-            </span>
-
-            <span className="d-inline-flex align-items-center gap-1 text-muted ms-auto flex-shrink-0">
-              <Eye size={11} className="text-primary" aria-hidden="true" />
-              <span>{(company.profileViews || 0).toLocaleString()}</span>
             </span>
           </div>
 
@@ -188,16 +269,20 @@ export function CompanyCard({
                 <Phone size={13} aria-hidden="true" />
                 <span>Call</span>
               </button>
-              <Link
+              <CompanyDetailTrigger
+                canOpen={canOpenDetails}
                 to={`/company/${company.slug}`}
                 className="btn btn-outline btn-sm rounded-pill sg-details-btn"
+                onBlockedClick={handleGuestDetailsClick}
               >
                 View Details
-              </Link>
+              </CompanyDetailTrigger>
             </div>
           </div>
         </div>
       </article>
+      {fallbackAuthModal}
+      </>
     );
   }
 
@@ -205,13 +290,20 @@ export function CompanyCard({
   const isList = variant === 'list';
 
   return (
+    <>
     <article
       className={`card card-hover company-card ${isList ? 'company-card-list' : ''}`}
     >
       <div
         className={`company-card-cover-wrap ${isList ? 'company-card-thumb-side' : ''}`}
       >
-        <Link to={`/company/${company.slug}`} className="company-card-cover img-hover-zoom d-block">
+        <CompanyDetailTrigger
+          canOpen={canOpenDetails}
+          to={`/company/${company.slug}`}
+          className="company-card-cover img-hover-zoom d-block"
+          onBlockedClick={handleGuestDetailsClick}
+          asDiv
+        >
           {company.coverUrl && (
             <img
               src={company.coverUrl}
@@ -219,7 +311,7 @@ export function CompanyCard({
               loading="lazy"
             />
           )}
-        </Link>
+        </CompanyDetailTrigger>
 
         {primaryCat && (
           <span className="company-cover-cat-pill">{primaryCat}</span>
@@ -262,9 +354,15 @@ export function CompanyCard({
         </div>
 
         <div>
-          <Link to={`/company/${company.slug}`} className="company-title-link">
+          <CompanyDetailTrigger
+            canOpen={canOpenDetails}
+            to={`/company/${company.slug}`}
+            className="company-title-link"
+            onBlockedClick={handleGuestDetailsClick}
+            asDiv
+          >
             {company.name}
-          </Link>
+          </CompanyDetailTrigger>
           <div className="text-xs text-muted d-flex align-items-center gap-1">
             <MapPin size={13} className="text-primary flex-shrink-0" aria-hidden="true" />
             <span className="text-truncate">{locationText}</span>
@@ -282,10 +380,6 @@ export function CompanyCard({
               {maskedPhone}
             </span>
           )}
-          <span className="flex-center text-xs text-muted">
-            <Eye size={12} className="text-primary" />
-            {(company.profileViews || 0).toLocaleString()} views
-          </span>
         </div>
 
         {company._aiMatch?.matchReasons?.length > 0 && (
@@ -320,13 +414,20 @@ export function CompanyCard({
             </button>
 
             {isList && (
-              <Link to={`/company/${company.slug}`} className="btn btn-outline btn-sm">
+              <CompanyDetailTrigger
+                canOpen={canOpenDetails}
+                to={`/company/${company.slug}`}
+                className="btn btn-outline btn-sm"
+                onBlockedClick={handleGuestDetailsClick}
+              >
                 View Details
-              </Link>
+              </CompanyDetailTrigger>
             )}
           </div>
         </div>
       </div>
     </article>
+    {fallbackAuthModal}
+    </>
   );
 }

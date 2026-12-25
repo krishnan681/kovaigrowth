@@ -182,22 +182,8 @@ export function FilterSidebar({
         />
       </div>
 
-      {/* Open Now Switch + Verification Checks */}
+      {/* Verification Checks */}
       <div className="filter-group">
-        <div className="form-check form-switch mb-2">
-          <input
-            className="form-check-input"
-            type="checkbox"
-            role="switch"
-            id={`${idPrefix}-open-now`}
-            checked={Boolean(filters.openNowOnly)}
-            onChange={(e) => onFilterChange({ openNowOnly: e.target.checked })}
-          />
-          <label className="form-check-label small fw-600" htmlFor={`${idPrefix}-open-now`}>
-            Open Now only
-          </label>
-        </div>
-
         <label className="filter-check-row mb-2" htmlFor={`${idPrefix}-verified-only`}>
           <input
             id={`${idPrefix}-verified-only`}

@@ -8,7 +8,6 @@ import {
   Clock,
   Copy,
   ExternalLink,
-  Eye,
   Globe,
   Heart,
   Image as ImageIcon,
@@ -26,7 +25,8 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useSEO } from '../../../hooks/useSEO';
 import { useToast } from '../../../hooks/useToast';
 import { formatDate } from '../../../utils/formatHelper';
-import { formatTime12h, getBusinessOpenStatus } from '../../../utils/timeHelper';
+import { buildCompanyAddressMap } from '../../../utils/mapHelper';
+import { formatTime12h } from '../../../utils/timeHelper';
 import { formatWhatsAppDigits } from '../../../utils/validationHelper';
 import { FeaturedBadge, StatusBadge, VerifiedBadge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -50,6 +50,7 @@ export function CompanyDetailsPage() {
   const [similarCompanies, setSimilarCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [lightbox, setLightbox] = useState(null);
+  const [selectedBranchId, setSelectedBranchId] = useState('');
   const [enquiryModalData, setEnquiryModalData] = useState(null);
   const [callModalState, setCallModalState] = useState({ company: null, channel: 'call' });
 
@@ -113,7 +114,11 @@ export function CompanyDetailsPage() {
   }
 
   const branch = company.primaryBranch;
-  const openStatus = getBusinessOpenStatus(company.timings);
+  const activeBranch =
+    (company.branches || []).find((b) => b.id === selectedBranchId) ||
+    branch ||
+    company.branches?.[0];
+  const activeMap = buildCompanyAddressMap(company, activeBranch);
   const fav = isFavourite(company.id);
   const todayDayName = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -227,20 +232,6 @@ export function CompanyDetailsPage() {
                     </Link>
                   ))}
                   <RatingStars rating={company.rating} reviewCount={company.reviewCount} />
-                  <span
-                    className="badge"
-                    style={{
-                      backgroundColor: openStatus.isOpen ? 'var(--color-success-bg)' : 'var(--color-bg-muted)',
-                      color: openStatus.isOpen ? 'var(--color-success)' : 'var(--color-text-secondary)'
-                    }}
-                  >
-                    <Clock size={12} />
-                    {openStatus.label}
-                  </span>
-                  <span className="badge badge-primary">
-                    <Eye size={12} />
-                    {(company.profileViews || 0).toLocaleString()} Views
-                  </span>
                 </div>
 
                 <p className="text-sm mb-0" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -402,36 +393,6 @@ export function CompanyDetailsPage() {
                     <div className="fw-600 text-sm">{company.employeeCount}</div>
                   </div>
                 )}
-              </div>
-
-              {/* Verification Audit & Created At Metadata */}
-              <div
-                className="grid-3"
-                style={{
-                  gap: '0.85rem',
-                  marginTop: '1rem',
-                  padding: '0.85rem 1rem',
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: '#F7FAFC',
-                  border: '1px solid var(--color-border)'
-                }}
-              >
-                <div>
-                  <div className="text-xs text-muted">Created At</div>
-                  <div className="fw-600 text-sm">{formatDate(company.createdAt)}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted">Verified By</div>
-                  <div className="fw-600 text-sm" style={{ color: company.isVerified ? 'var(--color-green)' : 'var(--color-text-muted)' }}>
-                    {company.isVerified && company.verifiedBy ? company.verifiedBy : 'Not Verified Yet'}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted">Verified On</div>
-                  <div className="fw-600 text-sm">
-                    {company.isVerified && company.verifiedAt ? formatDate(company.verifiedAt) : '—'}
-                  </div>
-                </div>
               </div>
 
               {(company.email || company.website) && (
@@ -613,25 +574,17 @@ export function CompanyDetailsPage() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.25rem' }}>
                 {company.branches.map((br) => {
-                  const hasCoords = br.latitude && br.longitude;
-                  const mapLink =
-                    br.mapUrl?.trim() ||
-                    (hasCoords
-                      ? `https://www.openstreetmap.org/?mlat=${br.latitude}&mlon=${br.longitude}#map=15/${br.latitude}/${br.longitude}`
-                      : `https://www.openstreetmap.org/search?query=${encodeURIComponent(
-                          [br.addressLine, br.area, br.city, br.district, 'Tamil Nadu']
-                            .filter(Boolean)
-                            .join(', ')
-                        )}`);
+                  const brMap = buildCompanyAddressMap(company, br);
+                  const isMapSelected = activeBranch?.id === br.id;
 
                   return (
                     <div
                       key={br.id}
                       style={{
                         padding: '1rem',
-                        border: '1px solid var(--color-border)',
+                        border: isMapSelected ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
                         borderRadius: 'var(--radius-md)',
-                        backgroundColor: 'var(--color-bg-light)',
+                        backgroundColor: isMapSelected ? '#F5F9FF' : 'var(--color-bg-light)',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'flex-start',
@@ -655,38 +608,67 @@ export function CompanyDetailsPage() {
                             .join(', ')}
                           {br.pincode ? ` — ${br.pincode}` : ''}
                         </div>
-                        {hasCoords && (
+                        {brMap.hasCoords && (
                           <div className="text-xs text-muted" style={{ marginTop: 4 }}>
                             Coordinates: {br.latitude}, {br.longitude}
                           </div>
                         )}
                       </div>
 
-                      <a
-                        href={mapLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-outline-primary btn-sm"
-                      >
-                        <Navigation size={14} />
-                        Location Map
-                      </a>
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        {company.branches.length > 1 && !isMapSelected && (
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => setSelectedBranchId(br.id)}
+                          >
+                            Show on Map
+                          </button>
+                        )}
+                        <a
+                          href={brMap.externalUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-outline-primary btn-sm"
+                        >
+                          <Navigation size={14} />
+                          Open Directions
+                        </a>
+                      </div>
                     </div>
                   );
                 })}
               </div>
 
-              <div className="static-map-placeholder">
-                <MapPin size={28} className="text-primary" style={{ margin: '0 auto 0.4rem' }} />
-                <div className="fw-600 text-sm">Location Map Preview</div>
-                <p className="text-xs text-muted" style={{ maxWidth: 460, margin: '0.25rem auto 0.75rem' }}>
-                  Use the Location Map link above to open exact branch directions in OpenStreetMap.
-                </p>
-                <div className="text-xs fw-600 text-primary">
-                  {branch.city}, {branch.district} District, Tamil Nadu — {branch.pincode}
-                  {branch.latitude && branch.longitude
-                    ? ` (${branch.latitude}° N, ${branch.longitude}° E)`
-                    : ''}
+              <div
+                style={{
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-md)',
+                  overflow: 'hidden',
+                  backgroundColor: '#FFFFFF'
+                }}
+              >
+                <iframe
+                  key={`${company.id}-${activeBranch?.id || 'primary'}`}
+                  title={`Map showing ${company.name} at ${activeMap.formattedAddress}`}
+                  src={activeMap.embedUrl}
+                  width="100%"
+                  height="300"
+                  style={{ border: 0, display: 'block' }}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                />
+                <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 px-3 py-2 bg-light border-top text-xs">
+                  <span className="text-secondary fw-600">{activeMap.formattedAddress}</span>
+                  <a
+                    href={activeMap.externalUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="fw-700"
+                  >
+                    Open in Google Maps
+                  </a>
                 </div>
               </div>
             </section>
@@ -736,7 +718,10 @@ export function CompanyDetailsPage() {
                               type="button"
                               className="btn btn-ghost btn-sm"
                               style={{ padding: '0.15rem 0.4rem' }}
-                              onClick={() => setShowCallModal(true)}
+                              onClick={() => {
+                                CompanyController.recordClick(company.id, 'call');
+                                setCallModalState({ company, channel: 'call' });
+                              }}
                             >
                               Reveal
                             </button>
@@ -783,21 +768,7 @@ export function CompanyDetailsPage() {
                   <Clock size={19} className="text-primary" />
                   Office Timings
                 </h2>
-                <span
-                  className="badge"
-                  style={{
-                    backgroundColor: openStatus.isOpen ? 'var(--color-success-bg)' : 'var(--color-danger-bg)',
-                    color: openStatus.isOpen ? 'var(--color-success)' : 'var(--color-danger)'
-                  }}
-                >
-                  {openStatus.label}
-                </span>
               </div>
-              {openStatus.detail && (
-                <div className="text-xs text-muted" style={{ marginBottom: '0.65rem' }}>
-                  {openStatus.detail}
-                </div>
-              )}
 
               <table className="timings-table">
                 <tbody>
