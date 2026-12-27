@@ -8,8 +8,9 @@ import { EnquiryController } from '../../../controllers/EnquiryController';
 import { useAuth } from '../../../hooks/useAuth';
 import { useSEO } from '../../../hooks/useSEO';
 import { useToast } from '../../../hooks/useToast';
-import { BUSINESS_TYPES, ENQUIRY_STATUSES, LISTING_STATUSES, TN_CITIES, USER_ROLES } from '../../../utils/constants';
+import { BUSINESS_TYPES, ENQUIRY_STATUSES, KEYWORD_LIMITS, LISTING_STATUSES, USER_ROLES } from '../../../utils/constants';
 import { formatDate } from '../../../utils/formatHelper';
+import { processImageUploadFile } from '../../../utils/imageHelper';
 import { AILeadBadge, PaidPlanBadge, StatusBadge, VerifiedBadge } from '../../components/common/Badge';
 import { AuthGate } from '../../components/common/AuthGate';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -21,8 +22,6 @@ import { StatCard } from '../../components/dashboard/StatCard';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { ImageLightboxModal } from '../../components/modals/ImageLightboxModal';
 import { Modal } from '../../components/modals/Modal';
-
-import { validateImageUpload } from '../../../utils/validationHelper';
 
 const OWNER_LIST_PAGE_SIZE = 10;
 
@@ -136,22 +135,21 @@ export function BusinessDashboardPage() {
     }
   }, [user]);
 
-  const handleFileUpload = (file, cb) => {
+  const handleFileUpload = async (inputEvent, cb) => {
+    const inputEl = inputEvent?.target;
+    const file = inputEl?.files?.[0];
+    if (inputEl) inputEl.value = '';
     if (!file) return;
-    const validation = validateImageUpload(file);
-    if (!validation.valid) {
-      showToast({ type: 'error', title: 'Invalid Image File', message: validation.error });
+    const result = await processImageUploadFile(file);
+    if (!result.valid) {
+      showToast({ type: 'error', title: 'Invalid Image File', message: result.error });
       return;
     }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        await cb(reader.result);
-      } catch (err) {
-        showToast({ type: 'error', message: err?.message || 'Image upload failed.' });
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      await cb(result.dataUrl, file.name);
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Image upload failed.' });
+    }
   };
 
   const handleSaveCompanyProfile = async (e) => {
@@ -232,17 +230,20 @@ export function BusinessDashboardPage() {
 
   const handleSaveCert = async (e) => {
     e.preventDefault();
-    if (!certModal.name?.trim()) {
-      showToast({ type: 'error', message: 'Certification name is required.' });
+    if (!certModal.imageUrl?.trim() && !certModal.name?.trim()) {
+      showToast({ type: 'error', message: 'Please upload a certificate image.' });
       return;
     }
     try {
-      const updated = await CompanyController.saveCertification(company.id, certModal);
+      const updated = await CompanyController.saveCertification(company.id, {
+        ...certModal,
+        name: certModal.name?.trim() || 'Certificate'
+      });
       applyCompanyUpdate(updated);
       setCertModal(null);
-      showToast({ type: 'success', message: 'Certification saved.' });
+      showToast({ type: 'success', message: 'Certificate image saved.' });
     } catch (err) {
-      showToast({ type: 'error', message: err?.message || 'Failed to save certification.' });
+      showToast({ type: 'error', message: err?.message || 'Failed to save certificate.' });
     }
   };
 
@@ -538,15 +539,15 @@ export function BusinessDashboardPage() {
                         {isPromotedActive && <PaidPlanBadge paymentPlan={company.paymentPlan} />}
                         {isPlanExpired && (
                           <span className="badge badge-neutral">
-                            Promotion Expired ({formatDate(company.paidUntil)})
+                            Tier Expired ({formatDate(company.paidUntil)})
                           </span>
                         )}
                       </div>
                       {isPromotedActive && (
                         <div className="text-xs text-primary fw-600 mt-1">
                           {company.paidUntil
-                            ? `Promoted expiry date: ${formatDate(company.paidUntil)}`
-                            : 'Promoted placement active (no expiry date set)'}
+                            ? `Active tier expiry date: ${formatDate(company.paidUntil)}`
+                            : 'Priority tier active (no expiry date set)'}
                         </div>
                       )}
                     </div>
@@ -711,15 +712,15 @@ export function BusinessDashboardPage() {
 
               <div className="card card-body">
                 <div className="flex-between flex-wrap gap-2" style={{ marginBottom: '0.5rem' }}>
-                  <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Listing Plan &amp; Search Keywords</h2>
-                  {company.isPaid ? (
+                  <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Listing Tier &amp; Search Keywords</h2>
+                  {isPromotedActive ? (
                     <PaidPlanBadge paymentPlan={company.paymentPlan} />
                   ) : (
-                    <span className="badge badge-neutral">Free Standard Plan</span>
+                    <span className="badge badge-neutral">Standard Listing</span>
                   )}
                 </div>
                 <p className="text-xs text-muted mb-2">
-                  Primary (max 3), Secondary (max 5), and Third (max 10) keywords power KovaiGrowth AI Search matching for your profile.
+                  Primary (max {KEYWORD_LIMITS.primary}), Secondary (max {KEYWORD_LIMITS.secondary}), and Third (max {KEYWORD_LIMITS.third}) keywords power KovaiGrowth AI Search matching for your profile.
                 </p>
                 <KeywordTierEditor
                   keywords={company.keywords}
@@ -880,8 +881,8 @@ export function BusinessDashboardPage() {
                       isPrimary: false,
                       addressLine: '',
                       area: '',
-                      city: 'Chennai',
-                      district: 'Chennai',
+                      city: '',
+                      district: 'Coimbatore',
                       state: 'Tamil Nadu',
                       pincode: ''
                     })
@@ -1022,7 +1023,7 @@ export function BusinessDashboardPage() {
                         accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                         hidden
                         onChange={(e) =>
-                          handleFileUpload(e.target.files?.[0], async (url) => {
+                          handleFileUpload(e, async (url) => {
                             const updated = await CompanyController.updateCompany(company.id, { logoUrl: url });
                             applyCompanyUpdate(updated);
                             showToast({ type: 'success', message: 'Logo updated.' });
@@ -1044,7 +1045,7 @@ export function BusinessDashboardPage() {
                         accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                         hidden
                         onChange={(e) =>
-                          handleFileUpload(e.target.files?.[0], async (url) => {
+                          handleFileUpload(e, async (url) => {
                             const updated = await CompanyController.updateCompany(company.id, { coverUrl: url });
                             applyCompanyUpdate(updated);
                             showToast({ type: 'success', message: 'Cover banner updated.' });
@@ -1065,7 +1066,7 @@ export function BusinessDashboardPage() {
                     accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                     hidden
                     onChange={(e) =>
-                      handleFileUpload(e.target.files?.[0], async (url) => {
+                      handleFileUpload(e, async (url) => {
                         const updated = await CompanyController.updateCompany(company.id, {
                           galleryImages: [...company.galleryImages, url]
                         });
@@ -1119,33 +1120,45 @@ export function BusinessDashboardPage() {
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  onClick={() =>
-                    setCertModal({ name: '', certificateNumber: '', issuingAuthority: '', issueDate: '', expiryDate: '', imageUrl: '' })
-                  }
+                  onClick={() => setCertModal({ name: 'Certificate', imageUrl: '' })}
                 >
-                  <Plus size={15} /> Add Certification
+                  <Plus size={15} /> Add Certificate Image
                 </button>
               </div>
               <div className="grid-2">
-                {company.certifications.map((cert) => (
+                {company.certifications.map((cert, certIdx) => (
                   <div key={cert.id} className="card card-body" style={{ padding: '1rem' }}>
-                    <div className="fw-600">{cert.name}</div>
-                    <div className="text-xs text-muted">{cert.issuingAuthority}, #{cert.certificateNumber}</div>
-                    <div className="text-xs text-muted" style={{ margin: '0.35rem 0 0.75rem' }}>
-                      Valid: {formatDate(cert.issueDate)} – {formatDate(cert.expiryDate)}
-                    </div>
+                    {cert.imageUrl && (
+                      <img
+                        src={cert.imageUrl}
+                        alt={cert.name || `Certificate ${certIdx + 1}`}
+                        style={{
+                          width: '100%',
+                          height: 150,
+                          objectFit: 'cover',
+                          borderRadius: 6,
+                          border: '1px solid var(--color-border)',
+                          marginBottom: '0.75rem',
+                          cursor: 'pointer'
+                        }}
+                        onClick={() => setLightbox({ url: cert.imageUrl, caption: cert.name || `Certificate ${certIdx + 1}` })}
+                      />
+                    )}
+                    {cert.name && cert.name !== 'Certificate' && (
+                      <div className="fw-600 mb-2">{cert.name}</div>
+                    )}
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                       {cert.imageUrl && (
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
-                          onClick={() => setLightbox({ url: cert.imageUrl, caption: cert.name })}
+                          onClick={() => setLightbox({ url: cert.imageUrl, caption: cert.name || `Certificate ${certIdx + 1}` })}
                         >
                           View Image
                         </button>
                       )}
                       <button type="button" className="btn btn-outline btn-sm" onClick={() => setCertModal({ ...cert })}>
-                        Edit
+                        Replace Image
                       </button>
                       <button
                         type="button"
@@ -1154,7 +1167,7 @@ export function BusinessDashboardPage() {
                         onClick={() =>
                           setConfirmDelete({
                             title: 'Delete Certificate',
-                            message: `Remove ${cert.name}?`,
+                            message: 'Remove this certificate image?',
                             onConfirm: async () => {
                               const updated = await CompanyController.removeCertification(company.id, cert.id);
                               applyCompanyUpdate(updated);
@@ -1471,21 +1484,14 @@ export function BusinessDashboardPage() {
               </div>
               <div className="form-group">
                 <label className="form-label">City</label>
-                <select
+                <input
+                  type="text"
                   className="form-control"
+                  required
                   value={branchModal.city}
-                  onChange={(e) => {
-                    const cityName = e.target.value;
-                    const found = TN_CITIES.find((c) => c.name === cityName);
-                    setBranchModal((b) => ({
-                      ...b,
-                      city: cityName,
-                      district: found ? found.district : b.district
-                    }));
-                  }}
-                >
-                  {TN_CITIES.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
-                </select>
+                  onChange={(e) => setBranchModal((b) => ({ ...b, city: e.target.value }))}
+                  placeholder="e.g. Coimbatore, Pollachi, Tiruppur"
+                />
               </div>
             </div>
             <div className="grid-2">
@@ -1656,7 +1662,7 @@ export function BusinessDashboardPage() {
                   accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                   hidden
                   onChange={(e) =>
-                    handleFileUpload(e.target.files?.[0], (url) => setProductModal((p) => ({ ...p, imageUrl: url })))
+                    handleFileUpload(e, (url) => setProductModal((p) => ({ ...p, imageUrl: url })))
                   }
                 />
               </label>
@@ -1685,65 +1691,49 @@ export function BusinessDashboardPage() {
         )}
       </Modal>
 
-      {/* Certification Modal */}
+      {/* Certification Modal — Image Upload Only */}
       <Modal
         isOpen={Boolean(certModal)}
         onClose={() => setCertModal(null)}
-        title={certModal?.id ? 'Edit Certification' : 'Add Certification'}
+        title={certModal?.id ? 'Update Certificate Image' : 'Add Certificate Image'}
       >
         {certModal && (
-          <form onSubmit={handleSaveCert}>
-            <div className="form-group">
-              <label className="form-label">Certification Name</label>
-              <input
-                type="text"
-                className="form-control"
-                required
-                value={certModal.name}
-                onChange={(e) => setCertModal((c) => ({ ...c, name: e.target.value }))}
+          <form onSubmit={handleSaveCert} className="d-flex flex-column gap-3">
+            <div>
+              <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                <Upload size={14} /> {certModal.imageUrl ? 'Replace Certificate Image' : 'Upload Certificate Image'}
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                  hidden
+                  onChange={(e) =>
+                    handleFileUpload(e, (url) =>
+                      setCertModal((c) => ({ ...c, imageUrl: url, name: c?.name?.trim() || 'Certificate' }))
+                    )
+                  }
+                />
+              </label>
+              <div className="text-xs text-muted mt-1">PNG, JPG, or WebP up to 8 MB.</div>
+            </div>
+
+            {certModal.imageUrl && (
+              <img
+                src={certModal.imageUrl}
+                alt="Certificate preview"
+                style={{
+                  width: '100%',
+                  maxHeight: 240,
+                  objectFit: 'contain',
+                  borderRadius: 8,
+                  border: '1px solid var(--color-border)',
+                  backgroundColor: '#FAFBFD'
+                }}
               />
-            </div>
-            <div className="grid-2">
-              <div className="form-group">
-                <label className="form-label">Certificate Number</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={certModal.certificateNumber}
-                  onChange={(e) => setCertModal((c) => ({ ...c, certificateNumber: e.target.value }))}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Issuing Authority</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={certModal.issuingAuthority}
-                  onChange={(e) => setCertModal((c) => ({ ...c, issuingAuthority: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="grid-2">
-              <div className="form-group">
-                <label className="form-label">Issue Date</label>
-                <input
-                  type="date"
-                  className="form-control"
-                  value={certModal.issueDate}
-                  onChange={(e) => setCertModal((c) => ({ ...c, issueDate: e.target.value }))}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Expiry Date</label>
-                <input
-                  type="date"
-                  className="form-control"
-                  value={certModal.expiryDate}
-                  onChange={(e) => setCertModal((c) => ({ ...c, expiryDate: e.target.value }))}
-                />
-              </div>
-            </div>
-            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Save Certification</button>
+            )}
+
+            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+              Save Certificate Image
+            </button>
           </form>
         )}
       </Modal>

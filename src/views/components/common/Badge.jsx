@@ -7,16 +7,16 @@ export function PaidPlanBadge({ paymentPlan }) {
   if (!plan || paymentPlan === 'free') return null;
 
   const palette = {
-    platinum: { bg: '#FEF3C7', color: '#92400E', border: 'rgba(217, 119, 6, 0.4)' },
-    gold: { bg: '#FFF8E1', color: '#B45309', border: 'rgba(245, 158, 11, 0.35)' },
-    silver: { bg: '#E6F4EA', color: '#15803D', border: 'rgba(21, 128, 61, 0.3)' }
+    platinum: { bg: '#E0E7FF', color: '#312E81', border: 'rgba(67, 56, 202, 0.4)' },
+    gold: { bg: '#FDE68A', color: '#78350F', border: 'rgba(180, 83, 9, 0.4)' },
+    silver: { bg: '#BAE6FD', color: '#0C4A6E', border: 'rgba(2, 132, 199, 0.35)' }
   };
   const style = palette[paymentPlan] || palette.silver;
 
   return (
     <span
       className="badge"
-      title={`Promoted ${plan.label} Listing`}
+      title={`${plan.label} Tier Listing`}
       style={{
         backgroundColor: style.bg,
         color: style.color,
@@ -24,7 +24,7 @@ export function PaidPlanBadge({ paymentPlan }) {
       }}
     >
       <Crown size={12} aria-hidden="true" />
-      Promoted ({plan.label})
+      {plan.label}
     </span>
   );
 }

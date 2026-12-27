@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MapPin, MessageSquare, Phone, Send, Star, Tag } from 'lucide-react';
+import { Crown, Heart, MapPin, MessageSquare, Phone, Send, Star, Tag } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { useToast } from '../../../hooks/useToast';
 import { CompanyController } from '../../../controllers/CompanyController';
+import { PAYMENT_PLANS } from '../../../utils/constants';
 import { maskPhoneLast5 } from '../../../utils/formatHelper';
 import { PaidPlanBadge, VerifiedBadge } from '../common/Badge';
 import { SignInPromptModal } from '../modals/SignInPromptModal';
@@ -122,6 +123,13 @@ export function CompanyCard({
     }
   })();
 
+  const activeTier =
+    isPlanActive && company.paymentPlan && company.paymentPlan !== 'free'
+      ? String(company.paymentPlan).toLowerCase()
+      : '';
+  const tierLabel = activeTier ? PAYMENT_PLANS[activeTier]?.label || 'Featured' : '';
+  const tierCardClass = activeTier ? `company-card-tier-${activeTier}` : '';
+
   const handleToggleFav = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -148,14 +156,23 @@ export function CompanyCard({
 
   // Compact 4 columns per row card matching Blue + Yellow search layout
   if (variant === 'compact') {
-    const coverStatusBadge = company.isVerified ? (
-      <span className="company-cover-status-pill status-verified">Verified</span>
-    ) : isPlanActive ? (
-      <span className="company-cover-status-pill status-promoted">Promoted</span>
-    ) : company.isFeatured ? (
-      <span className="company-cover-status-pill status-featured">Top Rated</span>
-    ) : primaryCat ? (
-      <span className="company-cover-cat-pill">{primaryCat}</span>
+    const hasTopBadges = Boolean(activeTier || company.isVerified || company.isFeatured || primaryCat);
+    const coverStatusBadge = hasTopBadges ? (
+      <div className="company-cover-badges">
+        {activeTier && (
+          <span className={`company-cover-status-pill status-tier-${activeTier}`}>
+            <Crown size={11} aria-hidden="true" />
+            <span>{tierLabel}</span>
+          </span>
+        )}
+        {company.isVerified ? (
+          <span className="company-cover-status-pill status-verified">Verified</span>
+        ) : !activeTier && company.isFeatured ? (
+          <span className="company-cover-status-pill status-featured">Top Rated</span>
+        ) : !activeTier && primaryCat ? (
+          <span className="company-cover-cat-pill">{primaryCat}</span>
+        ) : null}
+      </div>
     ) : null;
 
     const pillTags = [
@@ -167,7 +184,7 @@ export function CompanyCard({
 
     return (
       <>
-        <article className="card card-hover company-card search-grid-card">
+        <article className={`card card-hover company-card search-grid-card ${tierCardClass}`}>
         <div className="company-card-cover-wrap">
           <CompanyDetailTrigger
             canOpen={canOpenDetails}
@@ -292,7 +309,7 @@ export function CompanyCard({
   return (
     <>
     <article
-      className={`card card-hover company-card ${isList ? 'company-card-list' : ''}`}
+      className={`card card-hover company-card ${isList ? 'company-card-list' : ''} ${tierCardClass}`}
     >
       <div
         className={`company-card-cover-wrap ${isList ? 'company-card-thumb-side' : ''}`}

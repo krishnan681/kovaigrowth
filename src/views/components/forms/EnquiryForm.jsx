@@ -4,14 +4,11 @@ import { Send } from 'lucide-react';
 import { EnquiryController } from '../../../controllers/EnquiryController';
 import { useAuth } from '../../../hooks/useAuth';
 import { useToast } from '../../../hooks/useToast';
-import { isSupabaseConfigured } from '../../../services/supabaseClient';
 import { QuickProfileGateCard } from '../common/QuickProfileGateCard';
 
 export function EnquiryForm({ company, product = null, onSuccess }) {
-  const { user, needsProfileCompletion } = useAuth();
+  const { user, isLiveBackend, needsProfileCompletion } = useAuth();
   const { showToast } = useToast();
-
-  const isLiveBackend = isSupabaseConfigured();
 
   const [values, setValues] = useState({
     customerName: user?.fullName || '',

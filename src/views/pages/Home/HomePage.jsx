@@ -43,15 +43,6 @@ const CATEGORY_TILE_ACCENTS = [
   { bg: 'var(--cat-cyan-bg)', color: 'var(--cat-cyan)' }
 ];
 
-const AREA_SHOWCASE_IMAGES = [
-  industryManufacturingImg,
-  industryTextilesImg,
-  'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=800&q=80'
-];
-
 const WHY_KOVAIGROWTH_FEATURES = [
   {
     title: 'Easy Business Discovery',
@@ -82,7 +73,7 @@ const LANDING_FAQS = [
   },
   {
     q: 'How can I find businesses in Coimbatore?',
-    a: 'Use the search bar at the top of the page to search by business name, product, or category, select a Coimbatore area such as Peelamedu, RS Puram, or Gandhipuram, or click any category and location card.'
+    a: 'Use the search bar at the top of the page to search by business name or keyword, or click any directory category to explore verified Coimbatore listings.'
   },
   {
     q: 'How can I list my business?',
@@ -157,6 +148,23 @@ export function HomePage() {
               <p className="hero-subtitle">
                 Find trusted local shops, manufacturers, healthcare providers, and commercial services across Peelamedu, Gandhipuram, RS Puram, Kurichi SIDCO, and more.
               </p>
+
+              <div
+                className="mb-3 px-3 py-2"
+                lang="ta"
+                style={{
+                  backgroundColor: 'var(--color-primary-tint)',
+                  border: '1px solid rgba(15, 76, 129, 0.16)',
+                  borderRadius: 10,
+                  color: 'var(--color-primary-dark)',
+                  fontFamily: "'Noto Sans Tamil', var(--font-body)",
+                  fontWeight: 600,
+                  fontSize: '0.96rem',
+                  lineHeight: 1.55
+                }}
+              >
+                நம் கோவை, நம் வணிகம் — உள்ளூர் தொழில்களைத் தேடுங்கள், ஒன்றாக வளர்வோம்!
+              </div>
 
               <SearchBar showPopular />
 
@@ -411,49 +419,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Explore Coimbatore by Location (Friend's Photo Cards) */}
-      <section className="section bg-white" id="locations" data-aos="fade-up">
-        <div className="container">
-          <div className="text-center mx-auto mb-5" style={{ maxWidth: 680 }}>
-            <h2 className="section-title mb-2">Explore Coimbatore by Location</h2>
-            <p className="section-subtitle mx-auto mb-0">
-              Browse commercial hubs, industrial estates, and business corridors across Coimbatore.
-            </p>
-          </div>
-
-          <div className="row g-3 g-md-4 row-cols-1 row-cols-sm-2 row-cols-lg-3">
-            {COIMBATORE_AREAS.slice(0, 6).map((area, idx) => (
-              <div key={area.name} className="col">
-                <Link
-                  to={`/search?q=${encodeURIComponent(area.name)}`}
-                  className="location-card"
-                >
-                  <img
-                    src={AREA_SHOWCASE_IMAGES[idx % AREA_SHOWCASE_IMAGES.length]}
-                    alt={`${area.name}, Coimbatore`}
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.src = industryManufacturingImg;
-                    }}
-                  />
-                  <div className="location-scrim" aria-hidden="true" />
-                  <div className="location-content">
-                    <span className="location-top-pill">
-                      <MapPin size={12} aria-hidden="true" />
-                      {area.district}
-                    </span>
-                    <div>
-                      <div className="location-name">{area.name}</div>
-                      <div className="location-meta">{area.hub}</div>
-                    </div>
-                  </div>
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Recently Added Businesses (When Approved Companies Exist) */}
       {recentCompanies.length > 0 && (
         <section className="section" style={{ backgroundColor: 'var(--color-bg-light)', borderTop: '1px solid var(--color-border)' }}>
@@ -501,15 +466,27 @@ export function HomePage() {
             <div className="cta-pattern" aria-hidden="true" />
             <div className="row align-items-center g-4 g-lg-5 position-relative">
               <div className="col-12 col-lg-7">
-                <h2 className="cta-title mb-3">Own a Business in Coimbatore?</h2>
+                <h2 className="cta-title mb-2">Own a Business in Coimbatore?</h2>
+                <p
+                  lang="ta"
+                  className="mb-2"
+                  style={{
+                    color: 'var(--color-accent)',
+                    fontFamily: "'Noto Sans Tamil', var(--font-body)",
+                    fontWeight: 600,
+                    fontSize: '0.98rem'
+                  }}
+                >
+                  உங்கள் தொழிலை கோவை மக்களிடம் கொண்டு சேர்க்க இன்றே இணையுங்கள்!
+                </p>
                 <p className="cta-subtitle mb-4">
-                  Get discovered by local buyers, showcase your products and ISO certifications, and manage leads from one dashboard.
+                  Get discovered by local buyers, showcase your products and ISO certifications, and manage customer enquiries from one dashboard.
                 </p>
 
                 <ul className="cta-perks list-unstyled d-flex flex-wrap gap-3 gap-md-4 mb-4">
                   <li className="d-flex align-items-center gap-2">
                     <CheckCircle2 size={16} color="var(--color-accent)" aria-hidden="true" />
-                    <span>Free standard listing</span>
+                    <span>Standard directory listing</span>
                   </li>
                   <li className="d-flex align-items-center gap-2">
                     <CheckCircle2 size={16} color="var(--color-accent)" aria-hidden="true" />
@@ -524,9 +501,6 @@ export function HomePage() {
                 <div className="d-flex flex-wrap gap-3">
                   <Link to="/register-business" className="btn btn-cta-accent">
                     List Your Business Today
-                  </Link>
-                  <Link to="/leads" className="btn cta-outline-btn">
-                    Explore Leads
                   </Link>
                 </div>
               </div>

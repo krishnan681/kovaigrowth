@@ -18,7 +18,7 @@ import { UserController } from '../../../controllers/UserController';
 import { useAuth } from '../../../hooks/useAuth';
 import { useSEO } from '../../../hooks/useSEO';
 import { useToast } from '../../../hooks/useToast';
-import { TN_CITIES, USER_ROLES } from '../../../utils/constants';
+import { USER_ROLES } from '../../../utils/constants';
 import {
   ONBOARDING_HEARD_FROM_OPTIONS,
   ONBOARDING_Q1_OPTIONS,
@@ -943,17 +943,15 @@ export function UserDashboardPage() {
               </div>
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="cust-city">Default City</label>
-              <select
+              <label className="form-label" htmlFor="cust-city">City</label>
+              <input
                 id="cust-city"
+                type="text"
                 className="form-control"
                 value={profileForm.city}
                 onChange={(e) => setProfileForm((p) => ({ ...p, city: e.target.value }))}
-              >
-                {TN_CITIES.map((c) => (
-                  <option key={c.name} value={c.name}>{c.name}</option>
-                ))}
-              </select>
+                placeholder="e.g. Coimbatore"
+              />
             </div>
             <button type="submit" className="btn btn-primary">
               {isLiveBackend ? 'Save Settings' : 'Save Settings (Preview)'}

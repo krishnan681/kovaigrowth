@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Clock, Mail, MapPin, Phone, Send } from 'lucide-react';
+import { CheckCircle2, Clock, ExternalLink, MapPin, Phone, Send } from 'lucide-react';
 import { useSEO } from '../../../hooks/useSEO';
 import { useToast } from '../../../hooks/useToast';
 import { isValidEmail, isValidPhone } from '../../../utils/validationHelper';
 
+const OFFICE_ADDRESS = '195A Siva Sakthi Nagar, Ganapathy, Coimbatore 641006';
+const OFFICE_MAP_QUERY = encodeURIComponent(OFFICE_ADDRESS);
+const OFFICE_MAP_EMBED_URL = `https://maps.google.com/maps?q=${OFFICE_MAP_QUERY}&z=15&output=embed`;
+const OFFICE_MAP_LINK_URL = `https://www.google.com/maps/search/?api=1&query=${OFFICE_MAP_QUERY}`;
+
 export function ContactPage() {
-  useSEO('Contact Us — KovaiGrowth', 'Reach out to the KovaiGrowth support team for directory assistance or data privacy requests.');
+  useSEO('Contact Us — Kovai Growth', 'Contact Kovai Growth in Ganapathy, Coimbatore for directory support and listing enquiries.');
   const { showToast } = useToast();
 
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
@@ -37,7 +42,7 @@ export function ContactPage() {
     showToast({
       type: 'success',
       title: 'Request Recorded',
-      message: 'Support message acknowledged. You can also write directly to support@kovaigrowth.example.in.'
+      message: 'Support message acknowledged. For immediate help, call 9688055274 or 9994792502.'
     });
   };
 
@@ -45,7 +50,7 @@ export function ContactPage() {
     <div style={{ backgroundColor: 'var(--color-bg-page)' }}>
       <section className="page-hero">
         <div className="container">
-          <h1 className="page-title mb-2">Contact KovaiGrowth</h1>
+          <h1 className="page-title mb-2">Contact Kovai Growth</h1>
           <p className="page-lead mb-0">
             Reach out regarding Coimbatore directory listings, verification, or data access and deletion requests.
           </p>
@@ -58,25 +63,29 @@ export function ContactPage() {
             <div className="col-12 col-md-4">
               <div className="kg-card p-4 h-100">
                 <div className="feature-icon-box mb-3" aria-hidden="true"><Phone size={22} /></div>
-                <h2 className="h6 fw-bold mb-1">Phone Desk</h2>
-                <p className="small text-muted mb-2">Speak with our directory team during office hours.</p>
-                <div className="fw-700 text-primary">+91 422 250 0199</div>
+                <h2 className="h6 fw-bold mb-1">Primary Contact</h2>
+                <p className="small text-muted mb-2">Speak directly with our Coimbatore directory team.</p>
+                <a href="tel:+919688055274" className="fw-700 text-primary d-inline-block">
+                  9688055274
+                </a>
               </div>
             </div>
             <div className="col-12 col-md-4">
               <div className="kg-card p-4 h-100">
-                <div className="feature-icon-box mb-3" aria-hidden="true"><Mail size={22} /></div>
-                <h2 className="h6 fw-bold mb-1">Email Support</h2>
-                <p className="small text-muted mb-2">Send listing updates, feedback, or privacy requests.</p>
-                <div className="fw-700 text-primary text-break">support@kovaigrowth.example.in</div>
+                <div className="feature-icon-box mb-3" aria-hidden="true"><Phone size={22} /></div>
+                <h2 className="h6 fw-bold mb-1">Alternate Contact</h2>
+                <p className="small text-muted mb-2">Business listing support and onboarding desk.</p>
+                <a href="tel:+919994792502" className="fw-700 text-primary d-inline-block">
+                  9994792502
+                </a>
               </div>
             </div>
             <div className="col-12 col-md-4">
               <div className="kg-card p-4 h-100">
                 <div className="feature-icon-box mb-3" aria-hidden="true"><MapPin size={22} /></div>
-                <h2 className="h6 fw-bold mb-1">Coimbatore Desk</h2>
-                <p className="small text-muted mb-2">Avinashi Road, Peelamedu, Coimbatore — 641004, Tamil Nadu</p>
-                <div className="small fw-600 text-primary">Coimbatore, Tamil Nadu</div>
+                <h2 className="h6 fw-bold mb-1">Office Address</h2>
+                <p className="small text-muted mb-2">{OFFICE_ADDRESS}</p>
+                <div className="small fw-600 text-primary">Ganapathy, Coimbatore &ndash; 641006</div>
               </div>
             </div>
           </div>
@@ -94,7 +103,7 @@ export function ContactPage() {
                     <CheckCircle2 size={46} color="var(--color-success)" style={{ margin: '0 auto 0.75rem' }} />
                     <h3>Thank You for Reaching Out</h3>
                     <p className="text-sm text-muted">
-                      Your request has been acknowledged in this session. For direct email support, write to support@kovaigrowth.example.in.
+                      Your request has been acknowledged in this session. You can also call us directly at 9688055274 or 9994792502.
                     </p>
                     <button
                       type="button"
@@ -194,7 +203,7 @@ export function ContactPage() {
                           style={{ marginTop: 2 }}
                         />
                         <span>
-                          I consent to KovaiGrowth processing my contact details to respond to this request in accordance with the{' '}
+                          I consent to Kovai Growth processing my contact details to respond to this request in accordance with the{' '}
                           <Link to="/privacy-policy">Privacy Policy</Link>.
                         </span>
                       </label>
@@ -209,17 +218,30 @@ export function ContactPage() {
             </div>
 
             <div className="col-12 col-lg-5 d-flex flex-column gap-4">
-              <div className="map-placeholder-box flex-grow-1">
-                <div className="map-park-patch" style={{ width: 150, height: 100, left: '10%', top: '14%' }} />
-                <div className="map-road" style={{ left: 0, right: 0, top: '50%', height: 10 }} />
-                <div className="map-road" style={{ left: '52%', top: 0, bottom: 0, width: 10 }} />
-                <div
-                  className="position-relative bg-white p-3 rounded-4 border"
-                  style={{ zIndex: 1, boxShadow: 'var(--shadow-md)', maxWidth: 280 }}
-                >
-                  <MapPin size={26} className="text-primary mx-auto mb-1" />
-                  <div className="fw-700 small">KovaiGrowth Coimbatore</div>
-                  <div className="text-xs text-muted">Peelamedu &amp; RS Puram Commercial Desk</div>
+              <div className="kg-card overflow-hidden flex-grow-1 d-flex flex-column">
+                <iframe
+                  title="Kovai Growth Office Location Map"
+                  src={OFFICE_MAP_EMBED_URL}
+                  width="100%"
+                  height="260"
+                  style={{ border: 0, display: 'block', flexGrow: 1, minHeight: 240 }}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                />
+                <div className="p-3 border-top bg-white d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                  <div className="small">
+                    <div className="fw-700">Kovai Growth</div>
+                    <div className="text-xs text-muted">{OFFICE_ADDRESS}</div>
+                  </div>
+                  <a
+                    href={OFFICE_MAP_LINK_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-outline btn-sm"
+                  >
+                    <ExternalLink size={13} aria-hidden="true" /> Open Map
+                  </a>
                 </div>
               </div>
 

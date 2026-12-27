@@ -140,15 +140,19 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/webp'
 ]);
 
+const ALLOWED_IMAGE_EXT_RE = /\.(png|jpe?g|webp)$/i;
+
 /**
- * Validates client-selected image uploads before base64 encoding or Storage upload.
+ * Validates client-selected image uploads before optimization or Storage upload.
  */
-export function validateImageUpload(file, maxBytes = 2 * 1024 * 1024) {
+export function validateImageUpload(file, maxBytes = 8 * 1024 * 1024) {
   if (!file) {
     return { valid: false, error: 'No image file selected.' };
   }
   const mime = String(file.type || '').toLowerCase();
-  if (!ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
+  const hasValidMime = ALLOWED_IMAGE_MIME_TYPES.has(mime);
+  const hasValidExt = ALLOWED_IMAGE_EXT_RE.test(String(file.name || ''));
+  if (!hasValidMime && !((!mime || mime === 'application/octet-stream') && hasValidExt)) {
     return {
       valid: false,
       error: 'Only PNG, JPG/JPEG, or WebP images are allowed.'

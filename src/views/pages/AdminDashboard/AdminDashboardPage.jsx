@@ -786,7 +786,7 @@ export function AdminDashboardPage() {
                 <th style={{ width: 34 }} aria-label="Select row" />
                 <th>Company &amp; Ownership</th>
                 <th>City / District</th>
-                <th>Status &amp; Plan</th>
+                <th>Status &amp; Tier</th>
                 <th>Created &amp; Verification</th>
                 <th>Actions</th>
               </tr>
@@ -831,8 +831,20 @@ export function AdminDashboardPage() {
                       String(comp.paidUntil).slice(0, 10) < todayIst
                   );
                   const isSelected = selectedCompanyIds.includes(comp.id);
+                  const activeAdminTier =
+                    comp.paymentPlan && comp.paymentPlan !== 'free' && !isExpired
+                      ? String(comp.paymentPlan).toLowerCase()
+                      : '';
+                  const adminRowBg =
+                    activeAdminTier === 'platinum'
+                      ? '#EEF2FF'
+                      : activeAdminTier === 'gold'
+                      ? '#FFFBEB'
+                      : activeAdminTier === 'silver'
+                      ? '#F0F9FF'
+                      : undefined;
                   return (
-                    <tr key={comp.id}>
+                    <tr key={comp.id} style={adminRowBg ? { backgroundColor: adminRowBg } : undefined}>
                       <td>
                         <input
                           type="checkbox"
@@ -878,7 +890,7 @@ export function AdminDashboardPage() {
                         <div className="mt-1 d-flex flex-column gap-1">
                           <select
                             className="form-control"
-                            aria-label={`Payment tier for ${comp.name}`}
+                            aria-label={`Listing tier for ${comp.name}`}
                             style={{ width: 'auto', padding: '0.18rem 0.4rem', fontSize: '0.75rem' }}
                             value={comp.paymentPlan || 'free'}
                             onChange={(e) => {
@@ -894,13 +906,13 @@ export function AdminDashboardPage() {
                                   : defaultExpiry;
                               runAdminAction(
                                 () => CompanyController.setPaymentPlan(comp.id, nextPlan, nextExpiry),
-                                `${comp.name} placement set to ${PAYMENT_PLANS[nextPlan]?.label || 'Free'}.`
+                                `${comp.name} listing tier set to ${PAYMENT_PLANS[nextPlan]?.label || 'Standard'}.`
                               );
                             }}
                           >
                             {Object.entries(PAYMENT_PLANS).map(([k, cfg]) => (
                               <option key={k} value={k}>
-                                Plan: {cfg.label}
+                                {cfg.label}
                               </option>
                             ))}
                           </select>
@@ -908,14 +920,14 @@ export function AdminDashboardPage() {
                             <input
                               type="date"
                               className="form-control"
-                              aria-label={`Plan expiry date for ${comp.name}`}
+                              aria-label={`Tier expiry date for ${comp.name}`}
                               style={{ width: 'auto', padding: '0.14rem 0.38rem', fontSize: '0.74rem' }}
                               value={comp.paidUntil ? String(comp.paidUntil).slice(0, 10) : ''}
                               onChange={(e) => {
                                 const val = e.target.value || null;
                                 runAdminAction(
                                   () => CompanyController.setPaymentPlan(comp.id, comp.paymentPlan, val),
-                                  `${comp.name} promotion expiry updated.`
+                                  `${comp.name} tier expiry updated.`
                                 );
                               }}
                             />
@@ -926,7 +938,7 @@ export function AdminDashboardPage() {
                         <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: 4 }}>
                           {comp.isPaid && !isExpired && <PaidPlanBadge paymentPlan={comp.paymentPlan} />}
                           {comp.isPaid && isExpired && (
-                            <span className="badge badge-neutral">Plan Expired ({formatDate(comp.paidUntil)})</span>
+                            <span className="badge badge-neutral">Tier Expired ({formatDate(comp.paidUntil)})</span>
                           )}
                           {comp.isVerified && <VerifiedBadge />}
                           {comp.isTrusted && <TrustedBadge />}
@@ -1014,7 +1026,7 @@ export function AdminDashboardPage() {
     >
       <DashboardLayout
         title="Directory Admin Console"
-        subtitle="Moderation queues, ownership claims, promoted plans, CSV bulk import, and audit logs."
+        subtitle="Moderation queues, ownership claims, featured tiers, CSV bulk import, and audit logs."
         roleLabel={user?.role === USER_ROLES.STAFF ? 'Marketing Staff Access' : 'Restricted Admin Access'}
         navItems={navItems}
         activeTab={activeTab}
@@ -2734,7 +2746,6 @@ export function AdminDashboardPage() {
 
               <div className="grid-2 text-sm mb-3">
                 <div><strong>Categories:</strong> {reviewCompany.categories?.map((c) => c.name).join(', ') || '—'}</div>
-                <div><strong>Owner ID:</strong> <code>{reviewCompany.ownerId || 'Unclaimed (CSV)'}</code></div>
                 <div><strong>Phone / WhatsApp:</strong> {reviewCompany.phone || '—'} / {reviewCompany.whatsapp || '—'}</div>
                 <div><strong>Email / Website:</strong> {reviewCompany.email || '—'} / {reviewCompany.website || '—'}</div>
                 <div>
@@ -2762,7 +2773,11 @@ export function AdminDashboardPage() {
 
               <div className="text-sm mb-3">
                 <strong>Certifications ({reviewCompany.certifications?.length || 0}):</strong>{' '}
-                {reviewCompany.certifications?.map((c) => c.name).join(', ') || 'None'}
+                {reviewCompany.certifications?.length
+                  ? reviewCompany.certifications
+                      .map((c, idx) => (c.name && c.name !== 'Certificate' ? c.name : `Certificate #${idx + 1}`))
+                      .join(', ')
+                  : 'None'}
               </div>
 
               <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -2932,7 +2947,7 @@ export function AdminDashboardPage() {
               </div>
               <div className="grid-2">
                 <div className="form-group">
-                  <label className="form-label">Payment Plan</label>
+                  <label className="form-label">Listing Tier</label>
                   <select
                     className="form-control"
                     value={editCompanyModal.paymentPlan || 'free'}
@@ -2946,7 +2961,7 @@ export function AdminDashboardPage() {
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Promoted Until (paid_until)</label>
+                  <label className="form-label">Tier Expiry Date</label>
                   <input
                     type="date"
                     className="form-control"

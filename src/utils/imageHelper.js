@@ -3,6 +3,79 @@
  * covers, product previews, office gallery scenes, and certification documents
  * so every image renders cleanly without external network failures.
  */
+import { validateImageUpload } from './validationHelper';
+
+function optimizeDataUrlWithCanvas(dataUrl, maxDim = 1200, quality = 0.82) {
+  if (
+    typeof document === 'undefined' ||
+    typeof Image === 'undefined' ||
+    !dataUrl ||
+    String(dataUrl).length <= 200000
+  ) {
+    return Promise.resolve(dataUrl);
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          resolve(dataUrl);
+          return;
+        }
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const targetW = Math.max(1, Math.round(w * scale));
+        const targetH = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const out = canvas.toDataURL('image/jpeg', quality);
+        resolve(out && out.length < dataUrl.length ? out : dataUrl);
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+/**
+ * Validates and prepares a selected image file as a bounded Data URL for preview and Storage upload.
+ */
+export function processImageUploadFile(file, options = {}) {
+  const validation = validateImageUpload(file, options.maxBytes);
+  if (!validation.valid) {
+    return Promise.resolve({ valid: false, error: validation.error, dataUrl: '' });
+  }
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const rawUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!rawUrl) {
+        resolve({ valid: false, error: 'Unable to read the selected image file.', dataUrl: '' });
+        return;
+      }
+      const optimized = await optimizeDataUrlWithCanvas(
+        rawUrl,
+        options.maxDim || 1200,
+        options.quality || 0.82
+      );
+      resolve({ valid: true, error: '', dataUrl: optimized });
+    };
+    reader.onerror = () => {
+      resolve({ valid: false, error: 'Unable to read the selected image file.', dataUrl: '' });
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 const PALETTES = [
   { bg: '#0F4C81', fg: '#FFFFFF', accent: '#FFC93C' },

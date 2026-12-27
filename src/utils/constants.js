@@ -55,15 +55,15 @@ export const USER_ROLES = {
 
 export const KEYWORD_LIMITS = {
   primary: 3,
-  secondary: 5,
-  third: 10
+  secondary: 3,
+  third: 3
 };
 
 export const PAYMENT_PLANS = {
-  free: { id: 'free', label: 'Free Listing', weight: 0, badge: 'Free' },
-  silver: { id: 'silver', label: 'Silver Paid', weight: 1, badge: 'Silver' },
-  gold: { id: 'gold', label: 'Gold Paid', weight: 2, badge: 'Gold' },
-  platinum: { id: 'platinum', label: 'Platinum Paid', weight: 3, badge: 'Platinum' }
+  free: { id: 'free', label: 'Standard', weight: 0, badge: 'Standard' },
+  silver: { id: 'silver', label: 'Silver', weight: 1, badge: 'Silver' },
+  gold: { id: 'gold', label: 'Gold', weight: 2, badge: 'Gold' },
+  platinum: { id: 'platinum', label: 'Platinum', weight: 3, badge: 'Platinum' }
 };
 
 export const DAYS_OF_WEEK = [

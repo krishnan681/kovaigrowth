@@ -109,9 +109,10 @@ export const categoryService = {
     return null;
   },
 
-  async ensureCategoryHierarchy(categoryName, subcategoryName = '') {
+  async ensureCategoryHierarchy(categoryName, subcategoryName = '', options = {}) {
     const rawCat = String(categoryName || '').trim();
     const rawSub = String(subcategoryName || '').trim();
+    const shouldReloadCategories = options?.reloadCategories !== false;
     if (!rawCat) {
       throw new Error('Please enter a Category name.');
     }
@@ -136,7 +137,7 @@ export const categoryService = {
           subName
         });
       }
-      const categories = await this.getAllCategories();
+      const categories = shouldReloadCategories ? await this.getAllCategories() : [];
       return {
         categoryId: data?.category_id || null,
         subcategoryId: data?.subcategory_id || null,
@@ -144,7 +145,7 @@ export const categoryService = {
       };
     }
 
-    await simulateDelay(80);
+    await simulateDelay(30);
     const store = mockDataService.getStore();
     let parent = store.categories.find(
       (c) => String(c.name || '').trim().toLowerCase() === parentName.toLowerCase()
@@ -180,7 +181,7 @@ export const categoryService = {
     }
 
     mockDataService.notify();
-    const categories = await this.getAllCategories();
+    const categories = shouldReloadCategories ? await this.getAllCategories() : [];
     return {
       categoryId: parent.id,
       subcategoryId: subId,

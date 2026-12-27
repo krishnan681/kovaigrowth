@@ -28,7 +28,12 @@ import { formatDate } from '../../../utils/formatHelper';
 import { buildCompanyAddressMap } from '../../../utils/mapHelper';
 import { formatTime12h } from '../../../utils/timeHelper';
 import { formatWhatsAppDigits } from '../../../utils/validationHelper';
-import { FeaturedBadge, StatusBadge, VerifiedBadge } from '../../components/common/Badge';
+import {
+  FeaturedBadge,
+  PaidPlanBadge,
+  StatusBadge,
+  VerifiedBadge
+} from '../../components/common/Badge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ListSkeleton } from '../../components/common/LoadingSkeleton';
 import { RatingStars } from '../../components/common/RatingStars';
@@ -220,6 +225,9 @@ export function CompanyDetailsPage() {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.4rem' }}>
                   <h1 style={{ fontSize: '1.7rem', margin: 0 }}>{company.name}</h1>
+                  {company.isPaid && company.paymentPlan && company.paymentPlan !== 'free' && (
+                    <PaidPlanBadge paymentPlan={company.paymentPlan} />
+                  )}
                   {company.isVerified && <VerifiedBadge size="md" />}
                   {company.isFeatured && <FeaturedBadge />}
                   {company.status !== 'approved' && <StatusBadge status={company.status} />}
@@ -518,49 +526,70 @@ export function CompanyDetailsPage() {
                 <p className="text-sm text-muted mb-0">No certifications added to this profile.</p>
               ) : (
                 <div className="grid-2" style={{ gap: '1rem' }}>
-                  {company.certifications.map((cert) => (
-                    <div key={cert.id} className="card card-body" style={{ padding: '1rem', display: 'flex', gap: '0.85rem' }}>
-                      {cert.imageUrl && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setLightbox({
-                              url: cert.imageUrl,
-                              caption: `${cert.name} (${cert.certificateNumber})`
-                            })
-                          }
-                          style={{
-                            width: 92,
-                            height: 68,
-                            padding: 0,
-                            border: '1px solid var(--color-border)',
-                            borderRadius: 6,
-                            overflow: 'hidden',
-                            flexShrink: 0,
-                            background: '#fff'
-                          }}
-                          aria-label={`Preview certificate ${cert.name}`}
-                        >
-                          <img
-                            src={cert.imageUrl}
-                            alt={`${cert.name} certificate`}
-                            loading="lazy"
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-                        </button>
-                      )}
-                      <div>
-                        <div className="fw-600 text-sm">{cert.name}</div>
-                        <div className="text-xs text-muted">Issuer: {cert.issuingAuthority}</div>
-                        <div className="text-xs text-primary fw-600" style={{ marginTop: 2 }}>
-                          No: {cert.certificateNumber}
-                        </div>
-                        <div className="text-xs text-muted" style={{ marginTop: 4 }}>
-                          Issued: {formatDate(cert.issueDate)} | Valid till: {formatDate(cert.expiryDate)}
+                  {company.certifications.map((cert, certIdx) => {
+                    const hasCustomDetails = Boolean(
+                      (cert.name && cert.name !== 'Certificate') ||
+                        cert.issuingAuthority ||
+                        cert.certificateNumber ||
+                        cert.issueDate ||
+                        cert.expiryDate
+                    );
+                    const displayTitle =
+                      cert.name && cert.name !== 'Certificate'
+                        ? cert.name
+                        : `Certificate #${certIdx + 1}`;
+                    return (
+                      <div key={cert.id} className="card card-body" style={{ padding: '1rem', display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
+                        {cert.imageUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLightbox({
+                                url: cert.imageUrl,
+                                caption: cert.certificateNumber ? `${displayTitle} (${cert.certificateNumber})` : displayTitle
+                              })
+                            }
+                            style={{
+                              width: hasCustomDetails ? 92 : 120,
+                              height: hasCustomDetails ? 68 : 86,
+                              padding: 0,
+                              border: '1px solid var(--color-border)',
+                              borderRadius: 6,
+                              overflow: 'hidden',
+                              flexShrink: 0,
+                              background: '#fff'
+                            }}
+                            aria-label={`Preview ${displayTitle}`}
+                          >
+                            <img
+                              src={cert.imageUrl}
+                              alt={`${displayTitle} image`}
+                              loading="lazy"
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                          </button>
+                        )}
+                        <div>
+                          <div className="fw-600 text-sm">{displayTitle}</div>
+                          {cert.issuingAuthority && (
+                            <div className="text-xs text-muted">Issuer: {cert.issuingAuthority}</div>
+                          )}
+                          {cert.certificateNumber && (
+                            <div className="text-xs text-primary fw-600" style={{ marginTop: 2 }}>
+                              No: {cert.certificateNumber}
+                            </div>
+                          )}
+                          {(cert.issueDate || cert.expiryDate) && (
+                            <div className="text-xs text-muted" style={{ marginTop: 4 }}>
+                              {cert.issueDate ? `Issued: ${formatDate(cert.issueDate)}` : ''}
+                              {cert.issueDate && cert.expiryDate ? ' | ' : ''}
+                              {cert.expiryDate ? `Valid till: ${formatDate(cert.expiryDate)}` : ''}
+                            </div>
+                          )}
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

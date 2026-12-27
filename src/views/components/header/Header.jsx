@@ -156,9 +156,6 @@ export function Header() {
             <NavLink to="/search" className="nav-link" onClick={() => setMenuOpen(false)}>
               Explore Businesses
             </NavLink>
-            <NavLink to="/leads" className="nav-link" onClick={() => setMenuOpen(false)}>
-              Leads
-            </NavLink>
             <NavLink to="/about" className="nav-link" onClick={() => setMenuOpen(false)}>
               About Us
             </NavLink>

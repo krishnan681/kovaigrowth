@@ -70,7 +70,7 @@ function dataUrlToBlob(dataUrl) {
   return { blob, mime, ext };
 }
 
-async function uploadMediaIfDataUrl(value, folder, prefix) {
+async function uploadMediaIfDataUrl(value, folder, prefix, knownUid = '') {
   if (!value || !String(value).startsWith('data:image/') || !supabase) {
     return value || '';
   }
@@ -80,12 +80,13 @@ async function uploadMediaIfDataUrl(value, folder, prefix) {
     return value;
   }
 
+  const canInlineFallback = String(value).length <= 650000;
+
   // Prefer uploading user images to Supabase Storage ('business-media')
   // using the authenticated user's UID prefix, falling back cleanly to a
-  // bounded inline image when Storage policies are not yet configured.
+  // bounded inline image when Storage is slow or policies are not yet configured.
   try {
-    const currentUser = authService.getCurrentUserSync();
-    let uid = currentUser?.id || '';
+    let uid = knownUid || authService.getCurrentUserSync()?.id || '';
     if (!uid) {
       const { data: sessionRes } = await supabase.auth.getSession();
       uid = sessionRes?.session?.user?.id || '';
@@ -97,12 +98,21 @@ async function uploadMediaIfDataUrl(value, folder, prefix) {
         .toString(36)
         .slice(2, 7)}.${safeExt}`;
 
-      const { error: uploadError } = await supabase.storage
+      const uploadPromise = supabase.storage
         .from('business-media')
         .upload(objectPath, parsed.blob, {
           contentType: parsed.mime,
           upsert: false
         });
+
+      const { error: uploadError } = canInlineFallback
+        ? await Promise.race([
+            uploadPromise,
+            new Promise((resolve) =>
+              setTimeout(() => resolve({ error: { message: 'Storage upload timed out' } }), 8000)
+            )
+          ])
+        : await uploadPromise;
 
       if (!uploadError) {
         const { data: urlData } = supabase.storage
@@ -119,16 +129,16 @@ async function uploadMediaIfDataUrl(value, folder, prefix) {
     logSupabaseError('storage:business-media', err, { folder, prefix });
   }
 
-  if (String(value).length > 650000) {
+  if (!canInlineFallback) {
     throw new Error('Image size is too large and cloud upload failed. Please upload a compressed image under 500 KB.');
   }
   return value;
 }
 
-async function uploadMediaArray(values = [], folder, prefix) {
+async function uploadMediaArray(values = [], folder, prefix, knownUid = '') {
   if (!Array.isArray(values) || values.length === 0) return [];
   return Promise.all(
-    values.map((item, idx) => uploadMediaIfDataUrl(item, folder, `${prefix}-${idx + 1}`))
+    values.map((item, idx) => uploadMediaIfDataUrl(item, folder, `${prefix}-${idx + 1}`, knownUid))
   );
 }
 
@@ -229,7 +239,7 @@ function mapSupabaseCompany(row) {
         expiryDate: cert.expiry_date || '',
         imageUrl: cert.image_url || ''
       }))
-      .filter((cert) => cert.name),
+      .filter((cert) => cert.name || cert.imageUrl),
     products: (row.products || []).map(
       (p) =>
         new ProductModel({
@@ -285,8 +295,12 @@ function mapPublicCompanyJson(row) {
     verifiedBy: row.verified_by_name || '',
     verifiedAt: row.verified_at || null,
     isFeatured: Boolean(row.is_featured),
-    paymentPlan: 'free',
-    isPaid: false,
+    paymentPlan: String(row.payment_plan || 'free').toLowerCase(),
+    isPaid: Boolean(
+      row.is_paid ??
+        (row.payment_plan && String(row.payment_plan).toLowerCase() !== 'free')
+    ),
+    paidUntil: row.paid_until || null,
     keywords: {
       primary: row.keywords_primary || [],
       secondary: row.keywords_secondary || [],
@@ -321,7 +335,7 @@ function mapPublicCompanyJson(row) {
     })),
     certifications: (Array.isArray(row.certifications) ? row.certifications : [])
       .map((cert) => ({ ...cert, name: sanitizeImportCell(cert.name) }))
-      .filter((cert) => cert.name),
+      .filter((cert) => cert.name || cert.imageUrl),
     products: Array.isArray(row.products) ? row.products.map((p) => new ProductModel(p)) : []
   });
   Object.assign(comp, {
@@ -334,7 +348,7 @@ const SUPABASE_COMPANY_SELECT =
   '*, company_branches(*), company_contacts(*), company_certifications(*), products(*), company_categories(category:categories(*))';
 
 const SUPABASE_PUBLIC_COMPANY_FALLBACK_SELECT =
-  'id, name, slug, short_profile, description, year_established, business_type, employee_count, website, logo_url, cover_url, office_images, gallery_images, timings, is_verified, is_trusted, is_featured, keywords_primary, keywords_secondary, keywords_third, rating, review_count, profile_views, status, created_at, updated_at, company_branches(id, company_id, branch_label, is_primary, address_line, area, city, district, state, pincode, latitude, longitude, map_url), company_certifications(*), products(*), company_categories(category:categories(*))';
+  'id, name, slug, short_profile, description, year_established, business_type, employee_count, website, logo_url, cover_url, office_images, gallery_images, timings, is_verified, is_trusted, is_featured, payment_plan, is_paid, paid_until, keywords_primary, keywords_secondary, keywords_third, rating, review_count, profile_views, status, created_at, updated_at, company_branches(id, company_id, branch_label, is_primary, address_line, area, city, district, state, pincode, latitude, longitude, map_url), company_certifications(*), products(*), company_categories(category:categories(*))';
 
 function isMissingRelationError(error) {
   const code = String(error?.code || '').toUpperCase();
@@ -388,8 +402,15 @@ export const companyService = {
 
     await simulateDelay(100);
     const all = mockDataService.hydrateAllCompanies();
+    const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const tierWeight = (c) => {
+      if (!c.paymentPlan || c.paymentPlan === 'free') return 0;
+      if (c.paidUntil && String(c.paidUntil).slice(0, 10) < todayIst) return 0;
+      return PAYMENT_PLANS[c.paymentPlan]?.weight || 0;
+    };
     return all
       .filter((c) => c.status === LISTING_STATUSES.APPROVED && c.isFeatured)
+      .sort((a, b) => tierWeight(b) - tierWeight(a) || new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, limit);
   },
 
@@ -647,30 +668,30 @@ export const companyService = {
         throw new Error('Please sign in with Google first to submit a business listing.');
       }
 
-      const [logoUrl, coverUrl, officeImages, galleryImages] = await Promise.all([
-        uploadMediaIfDataUrl(wizardPayload.images?.logoUrl, 'logos', 'logo'),
-        uploadMediaIfDataUrl(wizardPayload.images?.coverUrl, 'covers', 'cover'),
-        uploadMediaArray(wizardPayload.images?.officeImages, 'office', 'office'),
-        uploadMediaArray(wizardPayload.images?.galleryImages, 'gallery', 'gallery')
-      ]);
-
-      const productsPayload = await Promise.all(
-        (wizardPayload.products || [])
-          .filter((p) => p?.name?.trim())
-          .map(async (prod) => ({
-            ...prod,
-            imageUrl: await uploadMediaIfDataUrl(prod.imageUrl, 'products', 'prod')
-          }))
-      );
-
-      const certsPayload = await Promise.all(
-        (wizardPayload.certifications || [])
-          .filter((c) => c?.name?.trim())
-          .map(async (cert) => ({
-            ...cert,
-            imageUrl: await uploadMediaIfDataUrl(cert.imageUrl, 'certs', 'cert')
-          }))
-      );
+      const [logoUrl, coverUrl, officeImages, galleryImages, productsPayload, certsPayload] =
+        await Promise.all([
+          uploadMediaIfDataUrl(wizardPayload.images?.logoUrl, 'logos', 'logo', userId),
+          uploadMediaIfDataUrl(wizardPayload.images?.coverUrl, 'covers', 'cover', userId),
+          uploadMediaArray(wizardPayload.images?.officeImages, 'office', 'office', userId),
+          uploadMediaArray(wizardPayload.images?.galleryImages, 'gallery', 'gallery', userId),
+          Promise.all(
+            (wizardPayload.products || [])
+              .filter((p) => p?.name?.trim())
+              .map(async (prod) => ({
+                ...prod,
+                imageUrl: await uploadMediaIfDataUrl(prod.imageUrl, 'products', 'prod', userId)
+              }))
+          ),
+          Promise.all(
+            (wizardPayload.certifications || [])
+              .filter((c) => c?.imageUrl?.trim() || c?.name?.trim())
+              .map(async (cert) => ({
+                ...cert,
+                name: cert.name?.trim() || 'Certificate',
+                imageUrl: await uploadMediaIfDataUrl(cert.imageUrl, 'certs', 'cert', userId)
+              }))
+          )
+        ]);
 
       const baseSlug = slugify(safeName) || 'business';
       const uniqueSlug = `${baseSlug}-${Date.now().toString(36).slice(-5)}`;
@@ -718,7 +739,7 @@ export const companyService = {
           is_claimed: true,
           claimed_at: new Date().toISOString()
         })
-        .select('id')
+        .select('*')
         .single();
 
       if (compErr) {
@@ -738,106 +759,118 @@ export const companyService = {
           addr.mapUrl?.trim()
         );
 
-        if (hasAddress) {
-          const latNum = Number(addr.latitude);
-          const lngNum = Number(addr.longitude);
-          const { error: branchErr } = await supabase.from('company_branches').insert({
-            company_id: companyId,
-            branch_label: addr.branchLabel?.trim() || 'Head Office',
-            is_primary: true,
-            address_line: addr.addressLine?.trim() || '',
-            area: addr.area?.trim() || '',
-            city: addr.city?.trim() || 'Coimbatore',
-            district: addr.district?.trim() || 'Coimbatore',
-            state: addr.state?.trim() || 'Tamil Nadu',
-            pincode: addr.pincode?.trim() || '',
-            latitude: addr.latitude !== '' && addr.latitude != null && !Number.isNaN(latNum) ? latNum : null,
-            longitude: addr.longitude !== '' && addr.longitude != null && !Number.isNaN(lngNum) ? lngNum : null,
-            map_url: addr.mapUrl?.trim() || ''
-          });
-          if (branchErr) {
-            throw buildSupabaseError('table:company_branches', branchErr, { op: 'registerBusinessDemo.branch' });
-          }
-        }
+        const latNum = Number(addr.latitude);
+        const lngNum = Number(addr.longitude);
+        const branchRow = hasAddress
+          ? {
+              company_id: companyId,
+              branch_label: addr.branchLabel?.trim() || 'Head Office',
+              is_primary: true,
+              address_line: addr.addressLine?.trim() || '',
+              area: addr.area?.trim() || '',
+              city: addr.city?.trim() || 'Coimbatore',
+              district: addr.district?.trim() || 'Coimbatore',
+              state: addr.state?.trim() || 'Tamil Nadu',
+              pincode: addr.pincode?.trim() || '',
+              latitude: addr.latitude !== '' && addr.latitude != null && !Number.isNaN(latNum) ? latNum : null,
+              longitude: addr.longitude !== '' && addr.longitude != null && !Number.isNaN(lngNum) ? lngNum : null,
+              map_url: addr.mapUrl?.trim() || ''
+            }
+          : null;
 
         const cp = wizardPayload.contactPerson || {};
-        if (cp.name?.trim() || cp.phone?.trim() || cp.email?.trim()) {
-          const rawCpPhone = String(cp.phone || '').trim();
-          const { error: cpErr } = await supabase.from('company_contacts').insert({
-            company_id: companyId,
-            name: cp.name?.trim() || '',
-            designation: cp.designation?.trim() || '',
-            phone: normalizeIndianPhoneE164(rawCpPhone) || rawCpPhone,
-            email: cp.email?.trim() || '',
-            is_primary: true
-          });
-          if (cpErr) {
-            throw buildSupabaseError('table:company_contacts', cpErr, { op: 'registerBusinessDemo.contact' });
-          }
-        }
+        const hasContact = Boolean(cp.name?.trim() || cp.phone?.trim() || cp.email?.trim());
+        const rawCpPhone = String(cp.phone || '').trim();
+        const contactRow = hasContact
+          ? {
+              company_id: companyId,
+              name: cp.name?.trim() || '',
+              designation: cp.designation?.trim() || '',
+              phone: normalizeIndianPhoneE164(rawCpPhone) || rawCpPhone,
+              email: cp.email?.trim() || '',
+              is_primary: true
+            }
+          : null;
 
         const allCategoryIds = Array.from(
           new Set([...(wizardPayload.categories || []), ...(wizardPayload.subcategories || [])].filter(Boolean))
         );
+
+        const productRows = productsPayload.map((prod) => ({
+          company_id: companyId,
+          category_id: prod.categoryId || null,
+          type: String(prod.type || '').trim().toLowerCase() === 'service' ? 'Service' : 'Product',
+          name: prod.name.trim(),
+          description: prod.description?.trim() || '',
+          price_range: prod.priceRange?.trim() || '',
+          unit: prod.unit?.trim() || 'Unit',
+          moq: prod.moq?.trim() || '',
+          image_url: prod.imageUrl || '',
+          is_popular: Boolean(prod.isPopular)
+        }));
+
+        const certRows = certsPayload.map((cert) => ({
+          company_id: companyId,
+          name: cert.name?.trim() || 'Certificate',
+          certificate_number: cert.certificateNumber?.trim() || '',
+          issuing_authority: cert.issuingAuthority?.trim() || '',
+          issue_date: cert.issueDate ? cert.issueDate : null,
+          expiry_date: cert.expiryDate ? cert.expiryDate : null,
+          image_url: cert.imageUrl || ''
+        }));
+
+        const childTasks = [];
+        if (branchRow) {
+          childTasks.push(
+            supabase.from('company_branches').insert(branchRow).then(({ error }) => {
+              if (error) throw buildSupabaseError('table:company_branches', error, { op: 'registerBusinessDemo.branch' });
+            })
+          );
+        }
+        if (contactRow) {
+          childTasks.push(
+            supabase.from('company_contacts').insert(contactRow).then(({ error }) => {
+              if (error) throw buildSupabaseError('table:company_contacts', error, { op: 'registerBusinessDemo.contact' });
+            })
+          );
+        }
         if (allCategoryIds.length > 0) {
-          const { error: catErr } = await supabase.from('company_categories').insert(
-            allCategoryIds.map((catId) => ({
-              company_id: companyId,
-              category_id: catId
-            }))
+          childTasks.push(
+            supabase
+              .from('company_categories')
+              .insert(allCategoryIds.map((catId) => ({ company_id: companyId, category_id: catId })))
+              .then(({ error }) => {
+                if (error) throw buildSupabaseError('table:company_categories', error, { op: 'registerBusinessDemo.categories' });
+              })
           );
-          if (catErr) {
-            throw buildSupabaseError('table:company_categories', catErr, { op: 'registerBusinessDemo.categories' });
-          }
         }
-
-        if (productsPayload.length > 0) {
-          const { error: prodErr } = await supabase.from('products').insert(
-            productsPayload.map((prod) => ({
-              company_id: companyId,
-              category_id: prod.categoryId || null,
-              type: String(prod.type || '').trim().toLowerCase() === 'service' ? 'Service' : 'Product',
-              name: prod.name.trim(),
-              description: prod.description?.trim() || '',
-              price_range: prod.priceRange?.trim() || '',
-              unit: prod.unit?.trim() || 'Unit',
-              moq: prod.moq?.trim() || '',
-              image_url: prod.imageUrl || '',
-              is_popular: Boolean(prod.isPopular)
-            }))
+        if (productRows.length > 0) {
+          childTasks.push(
+            supabase.from('products').insert(productRows).then(({ error }) => {
+              if (error) throw buildSupabaseError('table:products', error, { op: 'registerBusinessDemo.products' });
+            })
           );
-          if (prodErr) {
-            throw buildSupabaseError('table:products', prodErr, { op: 'registerBusinessDemo.products' });
-          }
         }
-
-        if (certsPayload.length > 0) {
-          const { error: certErr } = await supabase.from('company_certifications').insert(
-            certsPayload.map((cert) => ({
-              company_id: companyId,
-              name: cert.name.trim(),
-              certificate_number: cert.certificateNumber?.trim() || '',
-              issuing_authority: cert.issuingAuthority?.trim() || '',
-              issue_date: cert.issueDate ? cert.issueDate : null,
-              expiry_date: cert.expiryDate ? cert.expiryDate : null,
-              image_url: cert.imageUrl || ''
-            }))
+        if (certRows.length > 0) {
+          childTasks.push(
+            supabase.from('company_certifications').insert(certRows).then(({ error }) => {
+              if (error) throw buildSupabaseError('table:company_certifications', error, { op: 'registerBusinessDemo.certifications' });
+            })
           );
-          if (certErr) {
-            throw buildSupabaseError('table:company_certifications', certErr, { op: 'registerBusinessDemo.certifications' });
-          }
         }
 
-        const { data: hydrated, error: fetchErr } = await supabase
-          .from('companies')
-          .select(SUPABASE_COMPANY_SELECT)
-          .eq('id', companyId)
-          .single();
-
-        if (fetchErr) {
-          throw buildSupabaseError('table:companies', fetchErr, { op: 'registerBusinessDemo.reload' });
+        if (childTasks.length > 0) {
+          await Promise.all(childTasks);
         }
-        return mapSupabaseCompany(hydrated);
+
+        return mapSupabaseCompany({
+          ...insertedCompany,
+          company_branches: branchRow ? [branchRow] : [],
+          company_contacts: contactRow ? [contactRow] : [],
+          products: productRows,
+          company_certifications: certRows,
+          company_categories: []
+        });
       } catch (childError) {
         // Avoid leaving partially populated pending records if child inserts fail.
         try {
@@ -849,7 +882,7 @@ export const companyService = {
       }
     }
 
-    await simulateDelay(260);
+    await simulateDelay(40);
     const store = mockDataService.getStore('register business');
     const companyId = generateUuid('comp');
     const baseSlug = slugify(safeName);
@@ -971,11 +1004,11 @@ export const companyService = {
     });
 
     (wizardPayload.certifications || []).forEach((cert) => {
-      if (!cert.name?.trim()) return;
+      if (!cert.imageUrl?.trim() && !cert.name?.trim()) return;
       store.certifications.push({
         id: generateUuid('cert'),
         companyId,
-        name: cert.name,
+        name: cert.name?.trim() || 'Certificate',
         certificateNumber: cert.certificateNumber || '',
         issuingAuthority: cert.issuingAuthority || '',
         issueDate: cert.issueDate || '',
@@ -983,7 +1016,7 @@ export const companyService = {
         imageUrl:
           cert.imageUrl ||
           createCertificateSvg(
-            cert.name,
+            cert.name || 'Certificate',
             cert.issuingAuthority || 'Authority',
             cert.certificateNumber || 'DEMO'
           )
@@ -2223,7 +2256,7 @@ export const companyService = {
       const imgUrl = await uploadMediaIfDataUrl(certData.imageUrl, 'certs', companyId);
       const row = {
         company_id: companyId,
-        name: certData.name?.trim() || '',
+        name: certData.name?.trim() || 'Certificate',
         certificate_number: certData.certificateNumber?.trim() || '',
         issuing_authority: certData.issuingAuthority?.trim() || '',
         issue_date: certData.issueDate ? certData.issueDate : null,
@@ -2251,12 +2284,13 @@ export const companyService = {
     } else {
       store.certifications.push({
         ...certData,
+        name: certData.name?.trim() || 'Certificate',
         id: generateUuid('cert'),
         companyId,
         imageUrl:
           certData.imageUrl ||
           createCertificateSvg(
-            certData.name,
+            certData.name || 'Certificate',
             certData.issuingAuthority || 'Authority',
             certData.certificateNumber || 'CERT'
           )

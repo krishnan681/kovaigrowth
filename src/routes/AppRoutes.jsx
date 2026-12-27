@@ -50,9 +50,6 @@ const PrivacyPolicyPage = lazy(() =>
 const TermsConditionsPage = lazy(() =>
   import('../views/pages/TermsConditions/TermsConditionsPage').then((m) => ({ default: m.TermsConditionsPage }))
 );
-const LeadsPage = lazy(() =>
-  import('../views/pages/Leads/LeadsPage').then((m) => ({ default: m.LeadsPage }))
-);
 
 function RouteLoadingFallback() {
   return (
@@ -72,7 +69,6 @@ export function AppRoutes() {
         <Route path="/search" element={<SearchPage />} />
         <Route path="/categories" element={<CategoriesPage />} />
         <Route path="/categories/:slug" element={<CategoriesPage />} />
-        <Route path="/leads" element={<LeadsPage />} />
         <Route path="/company/:slug" element={<CompanyDetailsPage />} />
         <Route path="/register-business" element={<RegisterBusinessPage />} />
         <Route path="/onboarding" element={<OnboardingPage />} />

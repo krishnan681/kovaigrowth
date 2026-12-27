@@ -218,7 +218,18 @@ export const searchService = {
       const totalPages = Math.max(1, Math.ceil(total / safePageSize));
       safePage = Math.min(safePage, totalPages);
 
+      const todayIst = getTodayIstDateString();
       const items = rows.map((row) => {
+        const rawPlan = String(row.payment_plan || 'free').toLowerCase();
+        const rawPaidUntil = row.paid_until || null;
+        const notExpired = !rawPaidUntil || String(rawPaidUntil).slice(0, 10) >= todayIst;
+        const isPaidActive = Boolean(
+          rawPlan !== 'free' &&
+          (PAYMENT_PLANS[rawPlan]?.weight || 0) > 0 &&
+          (row.is_paid ?? true) &&
+          notExpired
+        );
+
         const comp = new CompanyModel({
           id: row.id,
           name: row.name,
@@ -231,6 +242,9 @@ export const searchService = {
           isVerified: row.is_verified,
           isTrusted: Boolean(row.is_trusted),
           isFeatured: Boolean(row.is_featured),
+          paymentPlan: isPaidActive ? rawPlan : 'free',
+          isPaid: isPaidActive,
+          paidUntil: rawPaidUntil,
           rating: row.rating !== null ? Number(row.rating) : null,
           reviewCount: row.review_count || 0,
           profileViews: row.profile_views || 0,
@@ -280,6 +294,8 @@ export const searchService = {
         return comp;
       });
 
+      const paidCount = items.filter((c) => isActivePaidCompany(c)).length;
+
       return {
         items,
         total,
@@ -287,7 +303,7 @@ export const searchService = {
         pageSize: safePageSize,
         totalPages,
         aiIntent,
-        paidCount: 0
+        paidCount
       };
     }
 
@@ -513,16 +529,17 @@ export const searchService = {
           if (paidA && paidB) {
             const planWeightA = PAYMENT_PLANS[a.paymentPlan]?.weight || 1;
             const planWeightB = PAYMENT_PLANS[b.paymentPlan]?.weight || 1;
+            if (planWeightA !== planWeightB) {
+              return planWeightB - planWeightA;
+            }
             const kwWeightA = a._aiMatch?.keywordTierWeight || 0;
             const kwWeightB = b._aiMatch?.keywordTierWeight || 0;
 
             const rankA =
-              planWeightA * 14 +
               kwWeightA * 18 +
               (a._aiMatch?.score || 0) * 0.45 +
               seededUnitRandom(shuffleSeed, a.id) * 38;
             const rankB =
-              planWeightB * 14 +
               kwWeightB * 18 +
               (b._aiMatch?.score || 0) * 0.45 +
               seededUnitRandom(shuffleSeed, b.id) * 38;

@@ -31,7 +31,7 @@ export function TermsConditionsPage() {
                 <ul className="d-flex flex-column gap-1">
                   <li><a className="toc-link" href="#purpose">Platform Purpose</a></li>
                   <li><a className="toc-link" href="#moderation">Listing Moderation</a></li>
-                  <li><a className="toc-link" href="#promoted">Promoted Plans</a></li>
+                  <li><a className="toc-link" href="#promoted">Featured Tiers</a></li>
                   <li><a className="toc-link" href="#enquiries">Privacy &amp; Enquiries</a></li>
                 </ul>
               </nav>
@@ -54,9 +54,9 @@ export function TermsConditionsPage() {
                 </section>
 
                 <section id="promoted" className="pt-3 border-top">
-                  <h2 style={{ fontSize: '1.2rem' }}>Promoted Plans and Ranking</h2>
+                  <h2 style={{ fontSize: '1.2rem' }}>Featured Tiers and Ranking</h2>
                   <p className="text-sm mb-0" style={{ lineHeight: 1.72 }}>
-                    Promoted plans (Silver, Gold, and Platinum) and verified badges are managed by authorized KovaiGrowth administrators with explicit expiry dates. Once a promoted plan passes its expiry date, standard directory ordering resumes automatically.
+                    Featured tiers (Silver, Gold, and Platinum) and verified badges are managed by authorized KovaiGrowth administrators with explicit expiry dates. Once an active tier passes its expiry date, standard directory ordering resumes automatically.
                   </p>
                 </section>
 
