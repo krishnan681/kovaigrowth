@@ -26,6 +26,8 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useSEO } from '../../../hooks/useSEO';
 import { maskPhoneLast5 } from '../../../utils/formatHelper';
 import { buildCompanyAddressMap } from '../../../utils/mapHelper';
+import { TRADE_SEGMENTS } from '../../../utils/constants';
+import { normalizeTradeSegment } from '../../../utils/tradeSegmentHelper';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ListSkeleton } from '../../components/common/LoadingSkeleton';
 import { Pagination } from '../../components/common/Pagination';
@@ -44,6 +46,7 @@ const INITIAL_FILTERS = {
   query: '',
   keyword: '',
   searchMode: 'firm',
+  tradeSegment: '',
   categoryId: '',
   subcategoryId: '',
   businessType: '',
@@ -72,13 +75,16 @@ export function SearchPage() {
     const rawQ = searchParams.get('q') || searchParams.get('location') || '';
     const rawMode =
       searchParams.get('mode') === 'keyword' || Boolean(rawKw) ? 'keyword' : 'firm';
+    const rawSeg = normalizeTradeSegment(searchParams.get('segment'));
     const rawSize = parsePositiveInt(searchParams.get('size'), 20);
     return {
       ...INITIAL_FILTERS,
       query: rawMode === 'firm' ? rawQ : '',
       keyword: rawKw || (rawMode === 'keyword' ? rawQ : ''),
       searchMode: rawMode,
+      tradeSegment: rawSeg,
       categoryId: searchParams.get('category') || '',
+      businessType: searchParams.get('businessType') || '',
       sortBy: searchParams.get('sort') || 'relevance',
       shuffleSeed: typeof window !== 'undefined' ? Date.now() : 101,
       page: parsePositiveInt(searchParams.get('page'), 1),
@@ -115,7 +121,9 @@ export function SearchPage() {
       searchParams.get('mode') === 'keyword' || Boolean(rawKw) ? 'keyword' : 'firm';
     const nextQ = nextMode === 'firm' ? rawQ : '';
     const nextKw = rawKw || (nextMode === 'keyword' ? rawQ : '');
+    const nextSeg = normalizeTradeSegment(searchParams.get('segment'));
     const cat = searchParams.get('category') || '';
+    const btype = searchParams.get('businessType') || '';
     const sort = searchParams.get('sort') || 'relevance';
     const nextPage = parsePositiveInt(searchParams.get('page'), 1);
     const rawSize = parsePositiveInt(searchParams.get('size'), 20);
@@ -127,7 +135,9 @@ export function SearchPage() {
         prev.searchMode === nextMode &&
         prev.query === nextQ &&
         prev.keyword === nextKw &&
+        prev.tradeSegment === nextSeg &&
         prev.categoryId === nextCat &&
+        prev.businessType === btype &&
         prev.sortBy === sort &&
         prev.page === nextPage &&
         prev.pageSize === nextSize
@@ -139,7 +149,9 @@ export function SearchPage() {
         searchMode: nextMode,
         query: nextQ,
         keyword: nextKw,
+        tradeSegment: nextSeg,
         categoryId: nextCat,
+        businessType: btype,
         sortBy: sort,
         page: nextPage,
         pageSize: nextSize
@@ -198,7 +210,9 @@ export function SearchPage() {
     } else if (next.query?.trim()) {
       params.set('q', next.query.trim());
     }
+    if (next.tradeSegment) params.set('segment', next.tradeSegment);
     if (next.categoryId) params.set('category', next.categoryId);
+    if (next.businessType) params.set('businessType', next.businessType);
     if (next.sortBy && next.sortBy !== 'relevance') params.set('sort', next.sortBy);
     if (next.page && next.page > 1) params.set('page', String(next.page));
     if (next.pageSize && next.pageSize !== 20) params.set('size', String(next.pageSize));
@@ -217,11 +231,12 @@ export function SearchPage() {
     });
   };
 
-  const handleTopSearch = ({ query = '', keyword = '', searchMode = 'firm' }) => {
+  const handleTopSearch = ({ query = '', keyword = '', searchMode = 'firm', tradeSegment }) => {
     updateFilters({
       searchMode: searchMode === 'keyword' ? 'keyword' : 'firm',
       query: searchMode === 'firm' ? query : '',
       keyword: searchMode === 'keyword' ? keyword : '',
+      ...(tradeSegment !== undefined ? { tradeSegment: normalizeTradeSegment(tradeSegment) } : {}),
       shuffleSeed: Date.now(),
       page: 1
     });
@@ -233,6 +248,12 @@ export function SearchPage() {
   };
 
   const activeChips = [];
+  if (filters.tradeSegment) {
+    activeChips.push({
+      key: 'tradeSegment',
+      label: `Market: ${filters.tradeSegment.toUpperCase()}`
+    });
+  }
   if (filters.query) activeChips.push({ key: 'query', label: `Company / Firm: ${filters.query}` });
   if (filters.keyword) activeChips.push({ key: 'keyword', label: `Keyword: ${filters.keyword}` });
   if (filters.categoryId) {
@@ -286,38 +307,40 @@ export function SearchPage() {
               <SearchBar
                 initialQuery={filters.searchMode === 'keyword' ? filters.keyword : filters.query}
                 initialMode={filters.searchMode}
+                initialSegment={filters.tradeSegment}
                 onSearch={handleTopSearch}
                 compact
                 heroPill
               />
 
-              <div className="d-flex align-items-center flex-wrap gap-2 mt-2 pt-1">
-                <span className="text-xs fw-600 text-white d-inline-flex align-items-center gap-1">
-                  <Zap size={13} fill="#FFC93C" color="#FFC93C" aria-hidden="true" /> Quick Searches:
-                </span>
-                {[
-                  { label: 'Textiles', mode: 'keyword', term: 'Textiles' },
-                  { label: 'Engineering', mode: 'keyword', term: 'Engineering' },
-                  { label: 'Jewellery', mode: 'firm', term: 'Jewellery' },
-                  { label: 'Hospitals', mode: 'firm', term: 'Hospitals' },
-                  { label: 'Packing', mode: 'keyword', term: 'Packing' }
-                ].map((sample) => (
-                  <button
-                    key={sample.label}
-                    type="button"
-                    className="popular-tag-btn hero-quick-chip"
-                    onClick={() =>
-                      handleTopSearch({
-                        searchMode: sample.mode,
-                        query: sample.mode === 'firm' ? sample.term : '',
-                        keyword: sample.mode === 'keyword' ? sample.term : ''
-                      })
-                    }
-                  >
-                    {sample.label}
-                  </button>
-                ))}
-              </div>
+              {categories.some((c) => !c.parentId && Number(c.businessCount || 0) > 0) && (
+                <div className="d-flex align-items-center flex-wrap gap-2 mt-2 pt-1">
+                  <span className="text-xs fw-600 text-white d-inline-flex align-items-center gap-1">
+                    <Zap size={13} fill="#FFC93C" color="#FFC93C" aria-hidden="true" /> Quick Searches:
+                  </span>
+                  {categories
+                    .filter((c) => !c.parentId && Number(c.businessCount || 0) > 0)
+                    .slice(0, 5)
+                    .map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        className="popular-tag-btn hero-quick-chip"
+                        onClick={() =>
+                          updateFilters({
+                            searchMode: 'firm',
+                            query: '',
+                            keyword: '',
+                            categoryId: cat.id,
+                            subcategoryId: ''
+                          })
+                        }
+                      >
+                        {cat.name}
+                      </button>
+                    ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -445,7 +468,23 @@ export function SearchPage() {
                 )}
               </div>
 
-              {/* Quick Filter Cards Row */}
+              {/* Market Channel (B2B / B2C) & Quick Filter Cards Row */}
+              <div className="search-segment-strip mb-3" role="group" aria-label="Filter results by All, B2B, or B2C">
+                {TRADE_SEGMENTS.map((seg) => {
+                  const active = (filters.tradeSegment || '') === seg.id;
+                  return (
+                    <button
+                      key={seg.id || 'all'}
+                      type="button"
+                      className={`search-segment-pill ${active ? 'active' : ''}`}
+                      onClick={() => updateFilters({ tradeSegment: seg.id })}
+                    >
+                      {seg.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="search-quick-pills" role="region" aria-label="Quick listing filters">
                 <button
                   type="button"
@@ -670,6 +709,7 @@ export function SearchPage() {
                           key={company.id}
                           company={company}
                           variant="list"
+                          activeTradeFilter={filters.tradeSegment}
                           requireAuthForDetails
                           onGuestDetailsClick={(comp) => setAuthPromptCompany(comp)}
                           onEnquiryClick={(comp) => setEnquiryCompany(comp)}
@@ -684,6 +724,7 @@ export function SearchPage() {
                           key={company.id}
                           company={company}
                           variant="compact"
+                          activeTradeFilter={filters.tradeSegment}
                           requireAuthForDetails
                           onGuestDetailsClick={(comp) => setAuthPromptCompany(comp)}
                           onEnquiryClick={(comp) => setEnquiryCompany(comp)}

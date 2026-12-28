@@ -2,21 +2,27 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Building2, Search, Tag, X } from 'lucide-react';
 import { SearchController } from '../../../controllers/SearchController';
-import { POPULAR_SEARCHES } from '../../../utils/constants';
+import { POPULAR_SEARCHES, TRADE_SEGMENTS } from '../../../utils/constants';
+import { normalizeTradeSegment } from '../../../utils/tradeSegmentHelper';
 import './SearchBar.css';
 
 export function SearchBar({
   initialQuery = '',
   initialMode = 'firm',
+  initialSegment = '',
   onSearch,
+  onSegmentChange,
+  popularSectors = null,
   compact = false,
   showPopular = false,
+  showSegmentPills = false,
   darkLabels = false,
   centered = false,
   heroPill = false
 }) {
   const navigate = useNavigate();
   const [searchMode, setSearchMode] = useState(initialMode === 'keyword' ? 'keyword' : 'firm');
+  const [tradeSegment, setTradeSegment] = useState(() => normalizeTradeSegment(initialSegment));
   const [term, setTerm] = useState(initialQuery);
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -29,6 +35,10 @@ export function SearchBar({
   useEffect(() => {
     setSearchMode(initialMode === 'keyword' ? 'keyword' : 'firm');
   }, [initialMode]);
+
+  useEffect(() => {
+    setTradeSegment(normalizeTradeSegment(initialSegment));
+  }, [initialSegment]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -60,14 +70,16 @@ export function SearchBar({
     };
   }, [term, searchMode]);
 
-  const executeSearch = (value = term, mode = searchMode) => {
+  const executeSearch = (value = term, mode = searchMode, segment = tradeSegment) => {
     setShowSuggestions(false);
     const cleanVal = String(value || '').trim();
     const activeMode = mode === 'keyword' ? 'keyword' : 'firm';
+    const activeSeg = normalizeTradeSegment(segment);
     const payload = {
       searchMode: activeMode,
       query: activeMode === 'firm' ? cleanVal : '',
-      keyword: activeMode === 'keyword' ? cleanVal : ''
+      keyword: activeMode === 'keyword' ? cleanVal : '',
+      tradeSegment: activeSeg
     };
 
     if (onSearch) {
@@ -80,7 +92,11 @@ export function SearchBar({
       } else if (cleanVal) {
         params.set('q', cleanVal);
       }
-      navigate(`/search?${params.toString()}`);
+      if (activeSeg) {
+        params.set('segment', activeSeg);
+      }
+      const qs = params.toString();
+      navigate(qs ? `/search?${qs}` : '/search');
     }
   };
 
@@ -96,7 +112,8 @@ export function SearchBar({
       onSearch({
         searchMode,
         query: '',
-        keyword: ''
+        keyword: '',
+        tradeSegment
       });
     }
   };
@@ -108,35 +125,68 @@ export function SearchBar({
     setShowSuggestions(false);
   };
 
+  const handleSegmentSelect = (nextSegment) => {
+    const normalized = normalizeTradeSegment(nextSegment);
+    setTradeSegment(normalized);
+    if (onSegmentChange) {
+      onSegmentChange(normalized);
+    }
+  };
+
   const isKeywordMode = searchMode === 'keyword';
 
   return (
     <div className={`search-bar-wrapper ${heroPill ? 'search-bar-hero-pill' : ''}`} ref={wrapperRef}>
-      <div
-        className={`search-mode-tabs ${heroPill ? 'search-mode-tabs-dark' : ''} ${centered ? 'justify-content-center' : ''}`}
-        role="tablist"
-        aria-label="Choose search type"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!isKeywordMode}
-          className={`search-mode-tab ${!isKeywordMode ? 'active' : ''}`}
-          onClick={() => handleModeChange('firm')}
+      <div className={`search-controls-row ${centered ? 'justify-content-center' : ''}`}>
+        <div
+          className={`search-mode-tabs ${heroPill ? 'search-mode-tabs-dark' : ''}`}
+          role="tablist"
+          aria-label="Choose search type"
         >
-          <Building2 size={14} aria-hidden="true" />
-          <span>Company / Firm</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={isKeywordMode}
-          className={`search-mode-tab ${isKeywordMode ? 'active' : ''}`}
-          onClick={() => handleModeChange('keyword')}
-        >
-          <Tag size={14} aria-hidden="true" />
-          <span>Keyword Search</span>
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isKeywordMode}
+            className={`search-mode-tab ${!isKeywordMode ? 'active' : ''}`}
+            onClick={() => handleModeChange('firm')}
+          >
+            <Building2 size={14} aria-hidden="true" />
+            <span>Company / Firm</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isKeywordMode}
+            className={`search-mode-tab ${isKeywordMode ? 'active' : ''}`}
+            onClick={() => handleModeChange('keyword')}
+          >
+            <Tag size={14} aria-hidden="true" />
+            <span>Keyword Search</span>
+          </button>
+        </div>
+
+        {showSegmentPills && (
+          <div
+            className={`search-mode-tabs search-segment-tabs ${heroPill ? 'search-mode-tabs-dark' : ''}`}
+            role="group"
+            aria-label="Filter B2B or B2C businesses"
+          >
+            {TRADE_SEGMENTS.map((seg) => {
+              const active = tradeSegment === seg.id;
+              return (
+                <button
+                  key={seg.id || 'all'}
+                  type="button"
+                  aria-pressed={active}
+                  className={`search-mode-tab search-segment-tab ${active ? 'active' : ''}`}
+                  onClick={() => handleSegmentSelect(seg.id)}
+                >
+                  <span>{seg.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <form
@@ -221,7 +271,7 @@ export function SearchBar({
         </button>
       </form>
 
-      {showPopular && (
+      {showPopular && (!Array.isArray(popularSectors) || popularSectors.length > 0) && (
         <div className={`popular-searches-row ${centered ? 'justify-content-center' : ''}`}>
           <span
             className="text-xs fw-600"
@@ -229,19 +279,41 @@ export function SearchBar({
           >
             Popular:
           </span>
-          {POPULAR_SEARCHES.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              className="popular-tag-btn"
-              onClick={() => {
-                setTerm(tag);
-                executeSearch(tag, searchMode);
-              }}
-            >
-              {tag}
-            </button>
-          ))}
+          {Array.isArray(popularSectors)
+            ? popularSectors.map((sector) => (
+                <button
+                  key={`${sector.filterType || 'category'}-${sector.id || sector.name}`}
+                  type="button"
+                  className="popular-tag-btn"
+                  onClick={() => {
+                    const params = new URLSearchParams();
+                    if (sector.segment) params.set('segment', sector.segment);
+                    if (sector.filterType === 'business_type') {
+                      params.set('businessType', sector.name);
+                    } else if (sector.id) {
+                      params.set('category', sector.id);
+                    } else {
+                      params.set('q', sector.name);
+                    }
+                    navigate(`/search?${params.toString()}`);
+                  }}
+                >
+                  {sector.name}
+                </button>
+              ))
+            : POPULAR_SEARCHES.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className="popular-tag-btn"
+                  onClick={() => {
+                    setTerm(tag);
+                    executeSearch(tag, searchMode);
+                  }}
+                >
+                  {tag}
+                </button>
+              ))}
         </div>
       )}
     </div>

@@ -12,7 +12,10 @@ import {
 } from './supabaseClient';
 import { authService } from './authService';
 import { CategoryModel } from '../models/CategoryModel';
+import { LISTING_STATUSES } from '../utils/constants';
 import { slugify } from '../utils/formatHelper';
+import { segregateMarketSectors } from '../utils/tradeSegmentHelper';
+import { resolveCategoryIconName } from '../views/components/common/CategoryIcon';
 
 function nestSupabaseCategories(rows = [], countsMap = {}) {
   const parents = rows.filter((r) => !r.parent_id);
@@ -27,17 +30,39 @@ function nestSupabaseCategories(rows = [], countsMap = {}) {
         slug: s.slug,
         parentId: s.parent_id
       }));
+    const countInfo = countsMap[p.id];
+    const businessCount =
+      typeof countInfo === 'object' && countInfo !== null
+        ? Number(countInfo.business_count || 0)
+        : Number(countInfo || 0);
     return new CategoryModel({
       id: p.id,
       name: p.name,
       slug: p.slug,
       parentId: null,
-      iconName: p.icon_name || 'Building2',
+      iconName: resolveCategoryIconName(p.name, p.icon_name),
       description: p.description || '',
       subcategories: subs,
-      businessCount: countsMap[p.id] || 0
+      businessCount,
+      b2bCount: typeof countInfo === 'object' && countInfo?.b2b_count !== undefined ? Number(countInfo.b2b_count || 0) : undefined,
+      pureB2BCount: typeof countInfo === 'object' && countInfo?.pure_b2b_count !== undefined ? Number(countInfo.pure_b2b_count || 0) : undefined,
+      b2cCount: typeof countInfo === 'object' && countInfo?.b2c_count !== undefined ? Number(countInfo.b2c_count || 0) : undefined,
+      pureB2CCount: typeof countInfo === 'object' && countInfo?.pure_b2c_count !== undefined ? Number(countInfo.pure_b2c_count || 0) : undefined
     });
   });
+}
+
+function normalizeSectorItems(items = []) {
+  return (Array.isArray(items) ? items : [])
+    .filter((item) => item && item.name && Number(item.count || 0) > 0)
+    .map((item) => ({
+      id: item.id || null,
+      name: String(item.name).trim(),
+      slug: item.slug || slugify(item.name),
+      iconName: resolveCategoryIconName(item.name, item.icon_name || item.iconName),
+      count: Number(item.count || 0),
+      filterType: item.filter_type || item.filterType || (item.id ? 'category' : 'business_type')
+    }));
 }
 
 export const categoryService = {
@@ -47,7 +72,7 @@ export const categoryService = {
       if (!rpcErr && Array.isArray(rpcRows)) {
         const countsMap = {};
         rpcRows.forEach((r) => {
-          countsMap[r.id] = Number(r.business_count || 0);
+          countsMap[r.id] = r;
         });
         return nestSupabaseCategories(rpcRows, countsMap);
       }
@@ -264,6 +289,79 @@ export const categoryService = {
 
     mockDataService.notify();
     return this.getAllCategories();
+  },
+
+  async getCommonMarketSectors(limit = 6) {
+    const safeLimit = Math.max(1, Math.min(12, Number(limit) || 6));
+
+    if (isSupabaseConfigured() && supabase) {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('get_common_market_sectors', {
+        p_limit: safeLimit
+      });
+      if (!rpcErr && rpcData && typeof rpcData === 'object') {
+        return {
+          b2b: normalizeSectorItems(rpcData.b2b),
+          b2c: normalizeSectorItems(rpcData.b2c)
+        };
+      }
+      if (rpcErr && !isMissingRpcError(rpcErr)) {
+        logSupabaseError('rpc:get_common_market_sectors', rpcErr, { op: 'getCommonMarketSectors' });
+      }
+
+      const allCats = (await this.getAllCategories()).filter((c) => !c.parentId && Number(c.businessCount || 0) > 0);
+      const hasBreakdown = allCats.some((c) => typeof c.b2bCount === 'number' || typeof c.b2cCount === 'number');
+      if (hasBreakdown) {
+        const res = segregateMarketSectors({ categories: allCats, limit: safeLimit });
+        return {
+          b2b: normalizeSectorItems(res.b2b),
+          b2c: normalizeSectorItems(res.b2c)
+        };
+      }
+
+      let sampledCompanies = [];
+      const { data: feedRows, error: feedErr } = await supabase.rpc('get_public_companies_feed', {
+        p_featured_only: false,
+        p_limit: 100,
+        p_ids: null
+      });
+      if (!feedErr && Array.isArray(feedRows)) {
+        sampledCompanies = feedRows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          businessType: r.business_type,
+          shortProfile: r.short_profile,
+          description: r.description,
+          categories: Array.isArray(r.categories) ? r.categories : [],
+          status: r.status || LISTING_STATUSES.APPROVED
+        }));
+      }
+
+      const fallbackRes = segregateMarketSectors({
+        categories: allCats,
+        companies: sampledCompanies,
+        limit: safeLimit
+      });
+      return {
+        b2b: normalizeSectorItems(fallbackRes.b2b),
+        b2c: normalizeSectorItems(fallbackRes.b2c)
+      };
+    }
+
+    await simulateDelay(40);
+    const store = mockDataService.getStore();
+    const cats = store.categories.map((cat) => mockDataService.hydrateCategory(cat));
+    const approvedCompanies = mockDataService
+      .hydrateAllCompanies()
+      .filter((c) => c.status === LISTING_STATUSES.APPROVED);
+    const res = segregateMarketSectors({
+      categories: cats,
+      companies: approvedCompanies,
+      limit: safeLimit
+    });
+    return {
+      b2b: normalizeSectorItems(res.b2b),
+      b2c: normalizeSectorItems(res.b2c)
+    };
   },
 
   async deleteCategory(categoryId, parentId = null) {

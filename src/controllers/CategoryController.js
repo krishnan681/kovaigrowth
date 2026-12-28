@@ -5,6 +5,10 @@ export const CategoryController = {
     return categoryService.getAllCategories();
   },
 
+  async loadCommonMarketSectors(limit = 6) {
+    return categoryService.getCommonMarketSectors(limit);
+  },
+
   async loadCategoryBySlug(slug) {
     return categoryService.getCategoryBySlug(slug);
   },

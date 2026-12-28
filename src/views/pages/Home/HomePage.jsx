@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Building2,
   CheckCircle2,
   ChevronDown,
   Compass,
@@ -9,17 +10,17 @@ import {
   MapPin,
   PhoneCall,
   Plus,
+  ShoppingBag,
   Store,
   TrendingUp
 } from 'lucide-react';
 import industryManufacturingImg from '../../../assets/images/industry-manufacturing.jpg';
-import industryTextilesImg from '../../../assets/images/industry-textiles.jpg';
 import { CategoryController } from '../../../controllers/CategoryController';
 import { CompanyController } from '../../../controllers/CompanyController';
 import { SearchController } from '../../../controllers/SearchController';
 import { useAuth } from '../../../hooks/useAuth';
 import { useSEO } from '../../../hooks/useSEO';
-import { COIMBATORE_AREAS } from '../../../utils/constants';
+import { COIMBATORE_AREAS, TRADE_SEGMENTS } from '../../../utils/constants';
 import { CategoryIcon } from '../../components/common/CategoryIcon';
 import { CardSkeleton } from '../../components/common/LoadingSkeleton';
 import { CompanyCard } from '../../components/company/CompanyCard';
@@ -66,6 +67,44 @@ const WHY_KOVAIGROWTH_FEATURES = [
   }
 ];
 
+const HERO_MARKET_TABS = {
+  b2b: {
+    segment: 'b2b',
+    badgeClass: 'tag-b2b',
+    iconClass: 'icon-b2b',
+    buttonClass: 'btn-primary',
+    MainIcon: Building2,
+    tag: 'Wholesale & Industrial Directory',
+    title: 'B2B Manufacturers & Suppliers',
+    ctaLabel: 'Explore B2B Listings',
+    emptyText: 'Approved B2B categories from your company records will appear here automatically.'
+  },
+  b2c: {
+    segment: 'b2c',
+    badgeClass: 'tag-b2c',
+    iconClass: 'icon-b2c',
+    buttonClass: 'btn-accent',
+    MainIcon: ShoppingBag,
+    tag: 'Retail & Everyday Services',
+    title: 'B2C Retail Stores & Local Services',
+    ctaLabel: 'Explore B2C Listings',
+    emptyText: 'Approved B2C categories from your company records will appear here automatically.'
+  }
+};
+
+function buildSectorSearchUrl(segment, sector) {
+  const params = new URLSearchParams();
+  if (segment) params.set('segment', segment);
+  if (sector?.filterType === 'business_type') {
+    params.set('businessType', sector.name);
+  } else if (sector?.id) {
+    params.set('category', sector.id);
+  } else if (sector?.name) {
+    params.set('q', sector.name);
+  }
+  return `/search?${params.toString()}`;
+}
+
 const LANDING_FAQS = [
   {
     q: 'What is KovaiGrowth?',
@@ -97,10 +136,15 @@ export function HomePage() {
 
   const { user } = useAuth();
   const [categories, setCategories] = useState([]);
+  const [commonSectors, setCommonSectors] = useState({ b2b: [], b2c: [] });
   const [featuredCompanies, setFeaturedCompanies] = useState([]);
   const [recentCompanies, setRecentCompanies] = useState([]);
   const [totalApprovedCount, setTotalApprovedCount] = useState(0);
+  const [featuredTotalCount, setFeaturedTotalCount] = useState(0);
+  const [heroMarketTab, setHeroMarketTab] = useState('b2b');
+  const [homeSegment, setHomeSegment] = useState('');
   const [loading, setLoading] = useState(true);
+  const [featuredLoading, setFeaturedLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [enquiryTarget, setEnquiryTarget] = useState(null);
   const [callTarget, setCallTarget] = useState({ company: null, channel: 'call' });
@@ -110,25 +154,82 @@ export function HomePage() {
     setLoading(true);
     setLoadError('');
     try {
-      const [cats, searchRes, showcase] = await Promise.all([
+      const [cats, sectorsRes, searchRes, showcase] = await Promise.all([
         CategoryController.loadCategories(),
-        SearchController.executeSearch({ sortBy: 'relevance', pageSize: 8 }),
+        CategoryController.loadCommonMarketSectors(6).catch(() => ({ b2b: [], b2c: [] })),
+        SearchController.executeSearch({
+          sortBy: 'relevance',
+          pageSize: 8,
+          tradeSegment: homeSegment
+        }),
         CompanyController.loadHomepageShowcase().catch(() => ({ recent: [] }))
       ]);
+      const count = Number(searchRes?.total ?? searchRes?.items?.length ?? 0);
       setCategories(cats || []);
+      setCommonSectors({
+        b2b: sectorsRes?.b2b || [],
+        b2c: sectorsRes?.b2c || []
+      });
       setFeaturedCompanies(searchRes?.items || []);
+      setFeaturedTotalCount(count);
       setRecentCompanies(showcase?.recent || []);
-      setTotalApprovedCount(Number(searchRes?.total ?? searchRes?.items?.length ?? 0));
+      if (!homeSegment) {
+        setTotalApprovedCount(count);
+      }
     } catch (err) {
       setCategories([]);
+      setCommonSectors({ b2b: [], b2c: [] });
       setFeaturedCompanies([]);
       setRecentCompanies([]);
+      setFeaturedTotalCount(0);
       setTotalApprovedCount(0);
       setLoadError(err?.message || 'Unable to fetch directory listings from Supabase.');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const popularSectorChips = React.useMemo(() => {
+    const merged = [];
+    const seen = new Set();
+    const pushItem = (item, segment) => {
+      const key = `${item.filterType || 'category'}:${item.id || item.name}`;
+      if (!item?.name || seen.has(key)) return;
+      seen.add(key);
+      merged.push({
+        id: item.id,
+        name: item.name,
+        segment,
+        filterType: item.filterType || 'category',
+        count: item.count
+      });
+    };
+    const maxPairs = Math.max(commonSectors.b2b.length, commonSectors.b2c.length);
+    for (let i = 0; i < maxPairs && merged.length < 6; i += 1) {
+      if (commonSectors.b2b[i]) pushItem(commonSectors.b2b[i], 'b2b');
+      if (merged.length < 6 && commonSectors.b2c[i]) pushItem(commonSectors.b2c[i], 'b2c');
+    }
+    return merged;
+  }, [commonSectors]);
+
+  const handleHomeSegmentSwitch = async (nextSegment) => {
+    if (nextSegment === homeSegment) return;
+    setHomeSegment(nextSegment);
+    setFeaturedLoading(true);
+    try {
+      const res = await SearchController.executeSearch({
+        sortBy: 'relevance',
+        pageSize: 8,
+        tradeSegment: nextSegment
+      });
+      setFeaturedCompanies(res?.items || []);
+      setFeaturedTotalCount(Number(res?.total ?? res?.items?.length ?? 0));
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to filter featured listings.');
+    } finally {
+      setFeaturedLoading(false);
+    }
+  };
 
   useEffect(() => {
     loadDirectoryData();
@@ -146,7 +247,7 @@ export function HomePage() {
               </h1>
 
               <p className="hero-subtitle">
-                Find trusted local shops, manufacturers, healthcare providers, and commercial services across Peelamedu, Gandhipuram, RS Puram, Kurichi SIDCO, and more.
+                Find B2B manufacturers and wholesale suppliers alongside B2C retail shops, hospitals, and local services across Peelamedu, Gandhipuram, RS Puram, Kurichi SIDCO, and more.
               </p>
 
               <div
@@ -160,13 +261,14 @@ export function HomePage() {
                   fontFamily: "'Noto Sans Tamil', var(--font-body)",
                   fontWeight: 600,
                   fontSize: '0.96rem',
-                  lineHeight: 1.55
+                  lineHeight: 1.55,
+                  maxWidth: 580
                 }}
               >
                 நம் கோவை, நம் வணிகம் — உள்ளூர் தொழில்களைத் தேடுங்கள், ஒன்றாக வளர்வோம்!
               </div>
 
-              <SearchBar showPopular />
+              <SearchBar showPopular popularSectors={popularSectorChips} />
 
               {!loading && (categories.length > 0 || totalApprovedCount > 0) && (
                 <div className="hero-metrics">
@@ -187,49 +289,100 @@ export function HomePage() {
             </div>
 
             <div className="col-12 col-lg-5" data-aos="fade-left">
-              <div className="hero-collage">
-                <div className="collage-card collage-main">
-                  <img
-                    src={industryTextilesImg}
-                    alt="Coimbatore textile and industrial businesses on KovaiGrowth"
-                    loading="eager"
-                  />
-                  <div className="collage-overlay-tag">
-                    <Store size={14} aria-hidden="true" />
-                    <span>Coimbatore Commerce</span>
-                  </div>
+              <div className="hero-market-panel" aria-label="Switch between B2B and B2C directory">
+                <div className="hero-market-tabs" role="tablist" aria-label="B2B and B2C market selector">
+                  <button
+                    type="button"
+                    role="tab"
+                    id="hero-tab-b2b"
+                    aria-selected={heroMarketTab === 'b2b'}
+                    aria-controls="hero-panel-market"
+                    className={`hero-market-tab tab-b2b ${heroMarketTab === 'b2b' ? 'active' : ''}`}
+                    onClick={() => setHeroMarketTab('b2b')}
+                  >
+                    <Building2 size={17} aria-hidden="true" />
+                    <span className="text-start">
+                      <span className="d-block hero-tab-code">B2B</span>
+                      <span className="d-block hero-tab-sub">Business to Business</span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    id="hero-tab-b2c"
+                    aria-selected={heroMarketTab === 'b2c'}
+                    aria-controls="hero-panel-market"
+                    className={`hero-market-tab tab-b2c ${heroMarketTab === 'b2c' ? 'active' : ''}`}
+                    onClick={() => setHeroMarketTab('b2c')}
+                  >
+                    <ShoppingBag size={17} aria-hidden="true" />
+                    <span className="text-start">
+                      <span className="d-block hero-tab-code">B2C</span>
+                      <span className="d-block hero-tab-sub">Business to Consumer</span>
+                    </span>
+                  </button>
                 </div>
 
-                <div className="collage-side-stack">
-                  <div className="collage-card collage-sm">
-                    <img
-                      src={industryManufacturingImg}
-                      alt="Precision manufacturing in Kurichi SIDCO and Peelamedu"
-                      loading="eager"
-                    />
-                    <div className="collage-mini-label">Kurichi SIDCO</div>
-                  </div>
-                  <div className="collage-card collage-sm">
-                    <img
-                      src="https://images.unsplash.com/photo-1556742517-fde6c2abbe11?auto=format&fit=crop&w=640&q=80"
-                      alt="Coimbatore commercial storefront and retail services"
-                      loading="eager"
-                      onError={(e) => {
-                        e.currentTarget.src = industryTextilesImg;
-                      }}
-                    />
-                    <div className="collage-mini-label">RS Puram</div>
-                  </div>
-                </div>
+                <div
+                  id="hero-panel-market"
+                  role="tabpanel"
+                  aria-labelledby={heroMarketTab === 'b2b' ? 'hero-tab-b2b' : 'hero-tab-b2c'}
+                  className="hero-market-body"
+                >
+                  {(() => {
+                    const activePanel = HERO_MARKET_TABS[heroMarketTab] || HERO_MARKET_TABS.b2b;
+                    const PanelIcon = activePanel.MainIcon;
+                    return (
+                      <>
+                        <div className="d-flex align-items-center gap-3 mb-3">
+                          <span className={`market-gateway-icon ${activePanel.iconClass}`} aria-hidden="true">
+                            <PanelIcon size={22} />
+                          </span>
+                          <div>
+                            <div className={`market-gateway-tag ${activePanel.badgeClass}`}>{activePanel.tag}</div>
+                            <h2 className="h5 fw-bold mb-0">{activePanel.title}</h2>
+                          </div>
+                        </div>
 
-                <div className="collage-float-card">
-                  <div className="float-icon-wrap" aria-hidden="true">
-                    <MapPin size={17} />
-                  </div>
-                  <div>
-                    <div className="float-title">Explore Local</div>
-                    <div className="float-sub">Across Coimbatore hubs</div>
-                  </div>
+                        <div className="hero-sector-btn-grid mb-3">
+                          {loading ? (
+                            [0, 1, 2, 3, 4, 5].map((idx) => (
+                              <div key={idx} className="hero-sector-btn hero-sector-btn-skeleton" aria-hidden="true">
+                                <span className="hero-sector-btn-icon skeleton-pulse" />
+                                <span className="hero-sector-skeleton-line" />
+                              </div>
+                            ))
+                          ) : (commonSectors[activePanel.segment] || []).length > 0 ? (
+                            (commonSectors[activePanel.segment] || []).map((sector) => (
+                              <Link
+                                key={sector.id || sector.name}
+                                to={buildSectorSearchUrl(activePanel.segment, sector)}
+                                className="hero-sector-btn"
+                                title={sector.name}
+                              >
+                                <span className={`hero-sector-btn-icon ${activePanel.iconClass}`} aria-hidden="true">
+                                  <CategoryIcon name={sector.iconName} categoryName={sector.name} size={16} />
+                                </span>
+                                <span className="hero-sector-btn-label">{sector.name}</span>
+                              </Link>
+                            ))
+                          ) : (
+                            <div className="hero-sector-empty">
+                              {activePanel.emptyText}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="hero-market-actions">
+                          <Link to={`/search?segment=${activePanel.segment}`} className={`btn ${activePanel.buttonClass} w-100`}>
+                            <PanelIcon size={17} aria-hidden="true" />
+                            <span>{activePanel.ctaLabel}</span>
+                          </Link>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
@@ -332,7 +485,7 @@ export function HomePage() {
                           className="category-icon"
                           style={{ backgroundColor: accent.bg, color: accent.color }}
                         >
-                          <CategoryIcon name={cat.iconName} size={22} />
+                          <CategoryIcon name={cat.iconName} categoryName={cat.name} size={22} />
                         </span>
                         <span className="category-count">
                           {cat.businessCount} {cat.businessCount === 1 ? 'listing' : 'listings'}
@@ -363,15 +516,38 @@ export function HomePage() {
                 Approved listings ready for direct Call Now, WhatsApp, and online enquiries.
               </p>
             </div>
-            <Link to="/search" className="btn btn-primary flex-shrink-0 align-self-start align-self-md-end">
-              Explore All Listings
-            </Link>
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <div className="home-segment-switcher" role="group" aria-label="Filter featured listings by B2B or B2C">
+                {TRADE_SEGMENTS.map((seg) => (
+                  <button
+                    key={seg.id || 'all'}
+                    type="button"
+                    className={`home-segment-btn ${homeSegment === seg.id ? 'active' : ''}`}
+                    onClick={() => handleHomeSegmentSwitch(seg.id)}
+                  >
+                    {seg.shortLabel}
+                  </button>
+                ))}
+              </div>
+              <Link
+                to={homeSegment ? `/search?segment=${homeSegment}` : '/search'}
+                className="btn btn-primary flex-shrink-0"
+              >
+                {homeSegment === 'b2b'
+                  ? 'Explore All B2B'
+                  : homeSegment === 'b2c'
+                  ? 'Explore All B2C'
+                  : 'Explore All Listings'}
+              </Link>
+            </div>
           </div>
 
           <div className="featured-count-strip mb-4">
-            {loading
+            {loading || featuredLoading
               ? 'Loading approved directory listings...'
-              : `Showing ${featuredCompanies.length} of ${totalApprovedCount} approved Coimbatore businesses`}
+              : `Showing ${featuredCompanies.length} of ${featuredTotalCount} approved ${
+                  homeSegment ? homeSegment.toUpperCase() + ' ' : ''
+                }Coimbatore businesses`}
           </div>
 
           {loadError && (
@@ -385,7 +561,7 @@ export function HomePage() {
             </div>
           )}
 
-          {loading ? (
+          {loading || featuredLoading ? (
             <CardSkeleton count={3} />
           ) : !loadError && featuredCompanies.length === 0 ? (
             <div className="card card-body text-center py-4">
@@ -409,6 +585,7 @@ export function HomePage() {
                   <CompanyCard
                     company={company}
                     variant="grid"
+                    activeTradeFilter={homeSegment}
                     onEnquiryClick={(c) => setEnquiryTarget(c)}
                     onCallClick={(c, ch) => setCallTarget({ company: c, channel: ch || 'call' })}
                   />

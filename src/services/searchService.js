@@ -13,6 +13,7 @@ import { createBannerSvg, createLogoSvg } from '../utils/imageHelper';
 import { getBusinessOpenStatus } from '../utils/timeHelper';
 import { aiSearchService } from './aiSearchService';
 import { sanitizeImportCell } from '../utils/csvImportHelper';
+import { matchesTradeSegment, normalizeTradeSegment } from '../utils/tradeSegmentHelper';
 
 function seededUnitRandom(seed, idStr) {
   const input = `${seed}:${idStr}`;
@@ -58,6 +59,7 @@ export const searchService = {
     location = '',
     categoryId = '',
     subcategoryId = '',
+    tradeSegment = '',
     city = '',
     district = '',
     pincode = '',
@@ -76,6 +78,7 @@ export const searchService = {
     const requestedPage = Math.max(1, Number(page) || 1);
     const safePageSize = Math.max(1, Math.min(100, Number(pageSize) || 6));
     const normalizedMode = searchMode === 'keyword' ? 'keyword' : 'firm';
+    const normalizedTrade = normalizeTradeSegment(tradeSegment);
     const rawQuery = String(query || '').trim();
     const rawKeyword = String(keyword || '').trim() || (normalizedMode === 'keyword' ? rawQuery : '');
     const effectiveFirmQuery = normalizedMode === 'keyword' ? '' : rawQuery;
@@ -97,17 +100,20 @@ export const searchService = {
           ? aiIntent.matchedCategoryIds[0]
           : null);
 
-      const executeSearchRpc = async (targetPage) => {
+      const executeSearchRpc = async (targetPage, overridePageSize = safePageSize) => {
         const rpcContext = {
           page: targetPage,
-          pageSize: safePageSize,
+          pageSize: overridePageSize,
           sortBy,
           searchMode: normalizedMode,
+          tradeSegment: normalizedTrade || 'all',
           verifiedOnly: Boolean(verifiedOnly),
           hasQuery: Boolean(effectiveFirmQuery),
           hasKeyword: Boolean(rawKeyword),
           hasCategory: Boolean(effectiveCategoryId || subcategoryId)
         };
+
+        let usedTradeFallback = false;
 
         let { data: rpcRows, error } = await supabase.rpc('search_companies_v2', {
           p_query: effectiveFirmQuery,
@@ -127,18 +133,49 @@ export const searchService = {
           p_sort_by: sortBy || 'relevance',
           p_shuffle_seed: String(shuffleSeed || 1),
           p_page: targetPage,
-          p_page_size: safePageSize,
+          p_page_size: overridePageSize,
           p_keyword: rawKeyword,
-          p_search_mode: normalizedMode
+          p_search_mode: normalizedMode,
+          p_trade_segment: normalizedTrade || ''
         });
+
+        // Fallback to 20-param search_companies_v2 before updated COMPLETE_SINGLE_FIX.sql runs
+        if (error && isMissingRpcError(error)) {
+          usedTradeFallback = Boolean(normalizedTrade);
+          const rpc20 = await supabase.rpc('search_companies_v2', {
+            p_query: effectiveFirmQuery,
+            p_location: String(location || '').trim(),
+            p_category_id: effectiveCategoryId || null,
+            p_subcategory_id: subcategoryId || null,
+            p_city: String(city || '').trim(),
+            p_district: String(district || '').trim(),
+            p_area: '',
+            p_pincode: String(pincode || '').trim(),
+            p_business_type: businessType || null,
+            p_verified_only: Boolean(verifiedOnly || aiIntent.wantsCertified),
+            p_trusted_only: Boolean(trustedOnly),
+            p_product_query: productServiceQuery.trim(),
+            p_min_rating: Number(minRating) || 0,
+            p_open_now_only: Boolean(openNowOnly),
+            p_sort_by: sortBy || 'relevance',
+            p_shuffle_seed: String(shuffleSeed || 1),
+            p_page: usedTradeFallback ? 1 : targetPage,
+            p_page_size: usedTradeFallback ? 100 : overridePageSize,
+            p_keyword: rawKeyword,
+            p_search_mode: normalizedMode
+          });
+          rpcRows = rpc20.data;
+          error = rpc20.error;
+        }
 
         // Graceful fallback if 002_keyword_positions_and_dual_search.sql is pending in Supabase
         if (error && isMissingRpcError(error)) {
           logSupabaseError(
-            'rpc:search_companies_v2 (20-param signature missing; falling back to 18-param RPC — run supabase/002_keyword_positions_and_dual_search.sql)',
+            'rpc:search_companies_v2 (20-param signature missing; falling back to 18-param RPC — run supabase/COMPLETE_SINGLE_FIX.sql)',
             error,
             rpcContext
           );
+          usedTradeFallback = Boolean(normalizedTrade);
           const legacyQuery = rawKeyword || effectiveFirmQuery;
           const legacyRes = await supabase.rpc('search_companies_v2', {
             p_query: legacyQuery,
@@ -157,8 +194,8 @@ export const searchService = {
             p_open_now_only: Boolean(openNowOnly),
             p_sort_by: sortBy || 'relevance',
             p_shuffle_seed: String(shuffleSeed || 1),
-            p_page: targetPage,
-            p_page_size: safePageSize
+            p_page: usedTradeFallback ? 1 : targetPage,
+            p_page_size: usedTradeFallback ? 100 : overridePageSize
           });
           rpcRows = legacyRes.data;
           error = legacyRes.error;
@@ -166,6 +203,7 @@ export const searchService = {
 
         if (error && isMissingRpcError(error)) {
           logSupabaseError('rpc:search_companies_v2 (fallback to search_companies)', error, rpcContext);
+          usedTradeFallback = Boolean(normalizedTrade);
           const v1Location = [
             location.trim(),
             city.trim(),
@@ -187,8 +225,8 @@ export const searchService = {
             p_min_rating: Number(minRating) || 0,
             p_sort_by: sortBy || 'relevance',
             p_shuffle_seed: String(shuffleSeed || 1),
-            p_page: targetPage,
-            p_page_size: safePageSize
+            p_page: usedTradeFallback ? 1 : targetPage,
+            p_page_size: usedTradeFallback ? 100 : overridePageSize
           });
           rpcRows = v1.data;
           error = v1.error;
@@ -199,27 +237,26 @@ export const searchService = {
           throw buildSupabaseError(errTarget, error, rpcContext);
         }
 
-        return rpcRows || [];
+        return { rows: rpcRows || [], usedTradeFallback };
       };
 
-      let rows = await executeSearchRpc(requestedPage);
+      const firstExec = await executeSearchRpc(requestedPage);
+      let rows = firstExec.rows;
+      let usedTradeFallback = firstExec.usedTradeFallback;
       let safePage = requestedPage;
 
       // Recover real count & clamp back to the last valid page if an out-of-range page was requested
-      if (requestedPage > 1 && rows.length === 0) {
-        const probeRows = await executeSearchRpc(1);
+      if (!usedTradeFallback && requestedPage > 1 && rows.length === 0) {
+        const probe = await executeSearchRpc(1);
+        const probeRows = probe.rows;
         const probeTotal = probeRows.length > 0 ? Number(probeRows[0].total_count || probeRows.length) : 0;
         const clampedTotalPages = Math.max(1, Math.ceil(probeTotal / safePageSize));
         safePage = clampedTotalPages;
-        rows = clampedTotalPages === 1 ? probeRows : await executeSearchRpc(clampedTotalPages);
+        rows = clampedTotalPages === 1 ? probeRows : (await executeSearchRpc(clampedTotalPages)).rows;
       }
 
-      const total = rows.length > 0 ? Number(rows[0].total_count || rows.length) : 0;
-      const totalPages = Math.max(1, Math.ceil(total / safePageSize));
-      safePage = Math.min(safePage, totalPages);
-
       const todayIst = getTodayIstDateString();
-      const items = rows.map((row) => {
+      const mappedItems = rows.map((row) => {
         const rawPlan = String(row.payment_plan || 'free').toLowerCase();
         const rawPaidUntil = row.paid_until || null;
         const notExpired = !rawPaidUntil || String(rawPaidUntil).slice(0, 10) >= todayIst;
@@ -275,6 +312,7 @@ export const searchService = {
           reasons.push(`${row.matched_kw_tier.toUpperCase()} Keyword Match`);
         }
         Object.assign(comp, {
+          tradeSegment: row.trade_segment || undefined,
           _placedPosition: row.placed_position ? Number(row.placed_position) : null,
           _aiMatch: {
             matched: true,
@@ -293,6 +331,20 @@ export const searchService = {
         });
         return comp;
       });
+
+      let items = mappedItems;
+      let total = rows.length > 0 ? Number(rows[0].total_count || rows.length) : 0;
+      let totalPages = Math.max(1, Math.ceil(total / safePageSize));
+      safePage = Math.min(safePage, totalPages);
+
+      if (usedTradeFallback && normalizedTrade) {
+        const segmentFiltered = mappedItems.filter((c) => matchesTradeSegment(c, normalizedTrade));
+        total = segmentFiltered.length;
+        totalPages = Math.max(1, Math.ceil(total / safePageSize));
+        safePage = Math.min(requestedPage, totalPages);
+        const sliceStart = (safePage - 1) * safePageSize;
+        items = segmentFiltered.slice(sliceStart, sliceStart + safePageSize);
+      }
 
       const paidCount = items.filter((c) => isActivePaidCompany(c)).length;
 
@@ -451,6 +503,7 @@ export const searchService = {
       }
 
       if (businessType && company.businessType !== businessType) continue;
+      if (normalizedTrade && !matchesTradeSegment(company, normalizedTrade)) continue;
       if (verifiedOnly && !company.isVerified) continue;
 
       if (

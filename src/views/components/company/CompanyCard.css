@@ -7,15 +7,45 @@
   background-color: #FFFFFF;
 }
 
+.company-card-segment-b2b {
+  background: linear-gradient(180deg, #E8F3FF 0%, #FFFFFF 100%);
+  border: 1px solid #93C5FD;
+}
+
+.company-card-segment-b2b:hover {
+  border-color: #3B82F6;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.14);
+}
+
+.company-card-segment-b2c {
+  background: linear-gradient(180deg, #E6FAEE 0%, #FFFFFF 100%);
+  border: 1px solid #6EE7B7;
+}
+
+.company-card-segment-b2c:hover {
+  border-color: #10B981;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.14);
+}
+
+.company-card-segment-both {
+  background: linear-gradient(180deg, #E6FBFE 0%, #FFFFFF 100%);
+  border: 1px solid #67E8F9;
+}
+
+.company-card-segment-both:hover {
+  border-color: #06B6D4;
+  box-shadow: 0 6px 16px rgba(6, 182, 212, 0.14);
+}
+
 .company-card-tier-silver {
-  background: linear-gradient(180deg, #E0F2FE 0%, #F8FAFC 100%);
-  border: 1.5px solid #0284C7;
-  box-shadow: inset 0 3px 0 #0369A1, 0 4px 12px rgba(2, 132, 199, 0.12);
+  background: linear-gradient(180deg, #E2E8F0 0%, #F8FAFC 100%);
+  border: 1.5px solid #64748B;
+  box-shadow: inset 0 3px 0 #475569, 0 4px 12px rgba(71, 85, 105, 0.14);
 }
 
 .company-card-tier-silver:hover {
-  border-color: #0369A1;
-  box-shadow: inset 0 3px 0 #0369A1, 0 8px 20px rgba(2, 132, 199, 0.18);
+  border-color: #475569;
+  box-shadow: inset 0 3px 0 #475569, 0 8px 20px rgba(71, 85, 105, 0.22);
 }
 
 .company-card-tier-gold {
@@ -331,7 +361,7 @@
 }
 
 .company-cover-status-pill.status-tier-silver {
-  background-color: #0369A1;
+  background-color: #475569;
   color: #FFFFFF;
 }
 

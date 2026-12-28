@@ -841,7 +841,7 @@ export function AdminDashboardPage() {
                       : activeAdminTier === 'gold'
                       ? '#FFFBEB'
                       : activeAdminTier === 'silver'
-                      ? '#F0F9FF'
+                      ? '#F1F5F9'
                       : undefined;
                   return (
                     <tr key={comp.id} style={adminRowBg ? { backgroundColor: adminRowBg } : undefined}>

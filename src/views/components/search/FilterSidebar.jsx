@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Building2, ChevronDown, ChevronUp, Filter, RotateCcw, Star } from 'lucide-react';
-import { BUSINESS_TYPES } from '../../../utils/constants';
+import { Building2, ChevronDown, ChevronUp, Filter, Layers, RotateCcw, Star } from 'lucide-react';
+import { BUSINESS_TYPES, TRADE_SEGMENTS } from '../../../utils/constants';
 import './FilterSidebar.css';
 
 const RATING_OPTIONS = [
@@ -39,6 +39,35 @@ export function FilterSidebar({
         >
           Reset All
         </button>
+      </div>
+
+      {/* Market Type (B2B / B2C) */}
+      <div className="filter-group">
+        <div className="filter-group-title d-flex align-items-center gap-1">
+          <Layers size={13} className="text-primary" aria-hidden="true" />
+          <span>Market Type (B2B / B2C)</span>
+        </div>
+        <div className="d-flex flex-column gap-2">
+          {TRADE_SEGMENTS.map((seg) => {
+            const radioId = `${idPrefix}-seg-${seg.id || 'all'}`;
+            const currentSeg = String(filters.tradeSegment || '').toLowerCase();
+            return (
+              <div className="form-check mb-0" key={seg.id || 'all'}>
+                <input
+                  className="form-check-input"
+                  type="radio"
+                  name={`${idPrefix}-trade-segment`}
+                  id={radioId}
+                  checked={currentSeg === seg.id}
+                  onChange={() => onFilterChange({ tradeSegment: seg.id })}
+                />
+                <label className="form-check-label small" htmlFor={radioId}>
+                  {seg.label}
+                </label>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Category Checkbox List */}

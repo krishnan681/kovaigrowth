@@ -59,6 +59,12 @@ export const KEYWORD_LIMITS = {
   third: 3
 };
 
+export const TRADE_SEGMENTS = [
+  { id: '', shortLabel: 'All', label: 'All (B2B & B2C)' },
+  { id: 'b2b', shortLabel: 'B2B', label: 'B2B (Wholesale & Industrial)' },
+  { id: 'b2c', shortLabel: 'B2C', label: 'B2C (Retail & Consumers)' }
+];
+
 export const PAYMENT_PLANS = {
   free: { id: 'free', label: 'Standard', weight: 0, badge: 'Standard' },
   silver: { id: 'silver', label: 'Silver', weight: 1, badge: 'Silver' },

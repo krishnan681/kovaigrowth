@@ -9,7 +9,7 @@ export function PaidPlanBadge({ paymentPlan }) {
   const palette = {
     platinum: { bg: '#E0E7FF', color: '#312E81', border: 'rgba(67, 56, 202, 0.4)' },
     gold: { bg: '#FDE68A', color: '#78350F', border: 'rgba(180, 83, 9, 0.4)' },
-    silver: { bg: '#BAE6FD', color: '#0C4A6E', border: 'rgba(2, 132, 199, 0.35)' }
+    silver: { bg: '#E2E8F0', color: '#334155', border: 'rgba(71, 85, 105, 0.4)' }
   };
   const style = palette[paymentPlan] || palette.silver;
 

@@ -6,6 +6,7 @@ import { useToast } from '../../../hooks/useToast';
 import { CompanyController } from '../../../controllers/CompanyController';
 import { PAYMENT_PLANS } from '../../../utils/constants';
 import { maskPhoneLast5 } from '../../../utils/formatHelper';
+import { getCompanyTradeSegment } from '../../../utils/tradeSegmentHelper';
 import { PaidPlanBadge, VerifiedBadge } from '../common/Badge';
 import { SignInPromptModal } from '../modals/SignInPromptModal';
 import './CompanyCard.css';
@@ -59,6 +60,7 @@ function CompanyDetailTrigger({
 export function CompanyCard({
   company,
   variant = 'grid',
+  activeTradeFilter = '',
   requireAuthForDetails = false,
   onGuestDetailsClick,
   onEnquiryClick,
@@ -129,6 +131,16 @@ export function CompanyCard({
       : '';
   const tierLabel = activeTier ? PAYMENT_PLANS[activeTier]?.label || 'Featured' : '';
   const tierCardClass = activeTier ? `company-card-tier-${activeTier}` : '';
+  const tradeInfo = getCompanyTradeSegment(company);
+  const resolvedSegment =
+    activeTradeFilter === 'b2b' && tradeInfo.isB2B
+      ? 'b2b'
+      : activeTradeFilter === 'b2c' && tradeInfo.isB2C
+      ? 'b2c'
+      : tradeInfo.code;
+  const segmentCardClass =
+    !activeTier && resolvedSegment ? `company-card-segment-${resolvedSegment}` : '';
+  const cardSurfaceClass = tierCardClass || segmentCardClass;
 
   const handleToggleFav = (e) => {
     e.preventDefault();
@@ -184,7 +196,7 @@ export function CompanyCard({
 
     return (
       <>
-        <article className={`card card-hover company-card search-grid-card ${tierCardClass}`}>
+        <article className={`card card-hover company-card search-grid-card ${cardSurfaceClass}`}>
         <div className="company-card-cover-wrap">
           <CompanyDetailTrigger
             canOpen={canOpenDetails}
@@ -309,7 +321,7 @@ export function CompanyCard({
   return (
     <>
     <article
-      className={`card card-hover company-card ${isList ? 'company-card-list' : ''} ${tierCardClass}`}
+      className={`card card-hover company-card ${isList ? 'company-card-list' : ''} ${cardSurfaceClass}`}
     >
       <div
         className={`company-card-cover-wrap ${isList ? 'company-card-thumb-side' : ''}`}
