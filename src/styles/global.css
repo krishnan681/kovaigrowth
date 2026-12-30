@@ -9,7 +9,7 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
-  scroll-padding-top: 84px;
+  scroll-padding-top: 154px;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
@@ -781,7 +781,7 @@ button {
 /* Legal TOC Pill Sidebar */
 .legal-toc {
   position: sticky;
-  top: 92px;
+  top: 162px;
 }
 
 .legal-toc .toc-link {

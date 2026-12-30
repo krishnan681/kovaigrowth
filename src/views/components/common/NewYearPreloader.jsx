@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import kovaiGrowthLogoImg from '../../../assets/images/kovai-growth-logo.jpg';
 import { triggerNewYearConfetti } from './ConfettiCanvas';
 import './NewYearPreloader.css';
@@ -25,7 +25,7 @@ function getStageMessage(p) {
   return 'Welcome to Ko-Y Growth';
 }
 
-export function NewYearPreloader() {
+export function NewYearPreloader({ onFinish }) {
   const [phase, setPhase] = useState(() => {
     if (typeof window === 'undefined') return 'idle';
     if (preloaderCompletedInMemory || isAuthCallbackLocation()) {
@@ -34,6 +34,14 @@ export function NewYearPreloader() {
     return 'showing';
   }); // 'idle' | 'showing' | 'exiting' | 'done'
   const [progress, setProgress] = useState(0);
+  const notifiedFinishRef = useRef(false);
+
+  useEffect(() => {
+    if (phase === 'done' && !notifiedFinishRef.current) {
+      notifiedFinishRef.current = true;
+      onFinish?.();
+    }
+  }, [phase, onFinish]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;

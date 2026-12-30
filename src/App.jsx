@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import AOS from 'aos';
 import { AuthProvider, useAuth } from './hooks/useAuth';
@@ -13,6 +13,7 @@ import { CookieConsentBanner } from './views/components/common/CookieConsentBann
 import { ConfettiCanvas } from './views/components/common/ConfettiCanvas';
 import { NewYearPreloader } from './views/components/common/NewYearPreloader';
 import { NewYearCountdownBanner } from './views/components/common/NewYearCountdownBanner';
+import { AutoGuestLoginModal } from './views/components/modals/AutoGuestLoginModal';
 
 import { UserController } from './controllers/UserController';
 
@@ -21,6 +22,11 @@ function AppLayoutShell() {
   const navigate = useNavigate();
   const { user, authLoading, needsOnboarding } = useAuth();
   const isBlankShellRoute = pathname === '/onboarding';
+  const [preloaderDone, setPreloaderDone] = useState(isBlankShellRoute);
+
+  const handlePreloaderFinish = useCallback(() => {
+    setPreloaderDone(true);
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -56,7 +62,7 @@ function AppLayoutShell() {
 
   return (
     <div className="app-shell">
-      {!isBlankShellRoute && <NewYearPreloader />}
+      {!isBlankShellRoute && <NewYearPreloader onFinish={handlePreloaderFinish} />}
       <ConfettiCanvas />
       {!isBlankShellRoute && (
         <>
@@ -64,8 +70,15 @@ function AppLayoutShell() {
             Skip to main content
           </a>
           <NetworkStatusBanner />
-          <Header />
-          <NewYearCountdownBanner />
+          <div className="site-top-sticky-group">
+            <Header />
+            <NewYearCountdownBanner />
+          </div>
+          <AutoGuestLoginModal
+            user={user}
+            authLoading={authLoading}
+            preloaderDone={preloaderDone}
+          />
         </>
       )}
       <main id="main-content" className="app-main">
