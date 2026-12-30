@@ -27,9 +27,8 @@ function getStageMessage(p) {
 
 export function NewYearPreloader() {
   const [phase, setPhase] = useState(() => {
-    // Skip SSR output and skip if index.html boot loader already handles the sequence
     if (typeof window === 'undefined') return 'idle';
-    if (window.__kgBootPreloaderHandled || preloaderCompletedInMemory || isAuthCallbackLocation()) {
+    if (preloaderCompletedInMemory || isAuthCallbackLocation()) {
       return 'done';
     }
     return 'showing';
@@ -39,60 +38,79 @@ export function NewYearPreloader() {
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
 
-    if (window.__kgBootPreloaderHandled || preloaderCompletedInMemory || isAuthCallbackLocation()) {
+    if (preloaderCompletedInMemory || isAuthCallbackLocation()) {
       preloaderCompletedInMemory = true;
       setPhase('done');
       return undefined;
     }
 
     setPhase('showing');
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    const minDuration = reducedMotion ? 450 : 2600;
-    const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    let ready = typeof document !== 'undefined' ? document.readyState === 'complete' : true;
-    let rafId = null;
-    let exitTimer = null;
-    let doneTimer = null;
-    let readyTimer = null;
+    const reducedMotion = Boolean(
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+    const duration = reducedMotion ? 350 : 2000;
+    const start = Date.now();
+    let finished = false;
+    let tickId = null;
+    let holdTimer = null;
 
-    const handleLoad = () => {
-      ready = true;
-    };
-    window.addEventListener('load', handleLoad);
-    readyTimer = window.setTimeout(() => {
-      ready = true;
-    }, 8000);
-
-    const frame = (now) => {
-      const elapsed = now - start;
-      const next = Math.min(ready ? 100 : 95, Math.floor((elapsed / minDuration) * 100));
-      setProgress(next);
-
-      if (next >= 100) {
-        preloaderCompletedInMemory = true;
-        exitTimer = window.setTimeout(() => {
-          setPhase('exiting');
-          triggerNewYearConfetti('grand');
-          doneTimer = window.setTimeout(() => {
-            setPhase('done');
-          }, reducedMotion ? 60 : 620);
-        }, reducedMotion ? 80 : 350);
-        return;
+    const finishNow = (immediate = false) => {
+      if (finished) return;
+      finished = true;
+      preloaderCompletedInMemory = true;
+      if (tickId) {
+        window.clearInterval(tickId);
+        tickId = null;
       }
-
-      rafId = window.requestAnimationFrame(frame);
+      setProgress(100);
+      const triggerExit = () => {
+        setPhase('exiting');
+        triggerNewYearConfetti('grand');
+      };
+      if (immediate || reducedMotion) {
+        triggerExit();
+      } else {
+        holdTimer = window.setTimeout(triggerExit, 260);
+      }
     };
 
-    rafId = window.requestAnimationFrame(frame);
+    tickId = window.setInterval(() => {
+      const elapsed = Date.now() - start;
+      const next = Math.min(100, Math.floor((elapsed / duration) * 100));
+      setProgress(next);
+      if (next >= 100) {
+        finishNow(false);
+      }
+    }, 32);
+
+    const failsafeTimer = window.setTimeout(() => finishNow(true), 2900);
 
     return () => {
-      window.removeEventListener('load', handleLoad);
-      if (rafId) window.cancelAnimationFrame(rafId);
-      if (readyTimer) window.clearTimeout(readyTimer);
-      if (exitTimer) window.clearTimeout(exitTimer);
-      if (doneTimer) window.clearTimeout(doneTimer);
+      if (tickId) window.clearInterval(tickId);
+      window.clearTimeout(failsafeTimer);
+      if (holdTimer) window.clearTimeout(holdTimer);
     };
   }, []);
+
+  // Unconditionally remove overlay after fade-out even if transitionend or previous timers were interrupted
+  useEffect(() => {
+    if (phase !== 'exiting' || typeof window === 'undefined') return undefined;
+    const reducedMotion = Boolean(
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+    const removeTimer = window.setTimeout(() => {
+      preloaderCompletedInMemory = true;
+      setPhase('done');
+    }, reducedMotion ? 80 : 480);
+    return () => window.clearTimeout(removeTimer);
+  }, [phase]);
+
+  const handleSkip = () => {
+    preloaderCompletedInMemory = true;
+    setProgress(100);
+    setPhase('exiting');
+    triggerNewYearConfetti('normal');
+  };
 
   if (phase === 'idle' || phase === 'done') {
     return null;
@@ -105,6 +123,14 @@ export function NewYearPreloader() {
       aria-live="polite"
       aria-label="Loading Ko-Y Growth"
     >
+      <button
+        type="button"
+        className="kg-skip"
+        onClick={handleSkip}
+        aria-label="Skip preloader"
+      >
+        Skip
+      </button>
       <div className="kg-stage">
         <div className="kg-orbit" aria-hidden="true">
           <div className="kg-ring" />

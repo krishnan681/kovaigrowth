@@ -7,6 +7,11 @@ import App from './App';
 import './styles/global.css';
 import './styles/responsive.css';
 
+const staleLoader = document.getElementById('loader') || document.getElementById('kg-boot-loader');
+if (staleLoader && !staleLoader.closest('#root')) {
+  staleLoader.remove();
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />
