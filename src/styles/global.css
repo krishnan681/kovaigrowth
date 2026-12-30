@@ -696,26 +696,86 @@ button {
   box-shadow: var(--shadow-md);
 }
 
-/* Brand Mark Base */
+/* Brand Mark Base (White surface matching Client Visiting Card Logo) */
 .brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 11px;
-  background-color: var(--color-primary-tint);
+  background-color: #FFFFFF;
+  border: 1px solid rgba(0, 74, 173, 0.2);
+  box-shadow: 0 2px 6px rgba(0, 74, 173, 0.08);
   color: var(--color-primary);
   flex-shrink: 0;
 }
 
 .brand-mark-light {
-  background-color: var(--dark-surface-chip);
-  color: #FFFFFF;
+  background-color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
 }
 
 .brand-text-highlight {
   color: var(--color-primary);
+}
+
+/* Official Horizontal Ko-Y Growth Logo Image */
+.brand-full-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  max-width: 100%;
+  line-height: 0;
+}
+
+.brand-full-logo-img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.brand-full-logo-sm .brand-full-logo-img {
+  height: 36px;
+}
+
+.brand-full-logo-md .brand-full-logo-img {
+  height: 48px;
+}
+
+.brand-full-logo-lg .brand-full-logo-img {
+  height: 54px;
+}
+
+.brand-full-logo-light {
+  background-color: #FFFFFF;
+  padding: 0.4rem 0.78rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+
+@media (max-width: 575.98px) {
+  .brand-full-logo-md .brand-full-logo-img {
+    height: 40px;
+  }
+
+  .brand-full-logo-lg .brand-full-logo-img {
+    height: 44px;
+  }
+}
+
+@media (min-width: 1800px) {
+  .brand-full-logo-md .brand-full-logo-img {
+    height: 56px;
+  }
+
+  .brand-full-logo-lg .brand-full-logo-img {
+    height: 62px;
+  }
 }
 
 /* Legal TOC Pill Sidebar */

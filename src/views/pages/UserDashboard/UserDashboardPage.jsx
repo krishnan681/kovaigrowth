@@ -36,11 +36,13 @@ import {
   PATH_C_SERVICE_SUGGESTIONS,
   resolveAccountSegment
 } from '../../../utils/onboardingConfig';
-import { formatDate } from '../../../utils/formatHelper';
+import { formatDate, truncateText } from '../../../utils/formatHelper';
+import { getCompanyProfileProgress, getUserProfileProgress } from '../../../utils/tierLimitsHelper';
 import { StatusBadge } from '../../components/common/Badge';
 import { AuthGate } from '../../components/common/AuthGate';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Pagination } from '../../components/common/Pagination';
+import { ProfileCompletenessBar } from '../../components/common/ProfileCompletenessBar';
 import { CompanyCard } from '../../components/company/CompanyCard';
 import { DashboardLayout } from '../../components/dashboard/DashboardLayout';
 import { StatCard } from '../../components/dashboard/StatCard';
@@ -262,12 +264,21 @@ export function UserDashboardPage() {
       </div>
 
       {activeTab === 'profile' && (
-        <div className="card card-body">
-          <h2 style={{ fontSize: '1.15rem', marginBottom: '1rem' }}>My Profile</h2>
+        <div className="d-flex flex-column gap-3">
+          <ProfileCompletenessBar
+            progress={getUserProfileProgress(user)}
+            title="Profile Completion Progress"
+            completeNote="All your account profile details and preferences are complete."
+            onSelectTab={switchTab}
+          />
+          <div className="card card-body">
+            <h2 style={{ fontSize: '1.15rem', marginBottom: '1rem' }}>My Profile</h2>
           <div className="grid-2" style={{ marginBottom: '1.25rem' }}>
             <div>
               <div className="text-xs text-muted">Full Name</div>
-              <div className="fw-600">{user?.fullName || '—'}</div>
+              <div className="fw-600 text-truncate" title={user?.fullName || ''}>
+                {user?.fullName ? truncateText(user.fullName, 36) : '—'}
+              </div>
             </div>
             <div>
               <div className="text-xs text-muted">Email Address</div>
@@ -322,6 +333,7 @@ export function UserDashboardPage() {
             <button type="button" className="btn btn-outline btn-sm" onClick={() => switchTab('enquiries')}>
               My Enquiries ({enquiries.length})
             </button>
+          </div>
           </div>
         </div>
       )}
@@ -722,6 +734,16 @@ export function UserDashboardPage() {
                           {comp.correctionsRequested && comp.correctionNotes && (
                             <div className="text-xs text-warning fw-600 mt-2">
                               Corrections Requested: {comp.correctionNotes}
+                            </div>
+                          )}
+                          {getCompanyProfileProgress(comp).percent < 100 && (
+                            <div className="mt-3">
+                              <ProfileCompletenessBar
+                                progress={getCompanyProfileProgress(comp)}
+                                company={comp}
+                                title={`${comp.name} — Profile Completion`}
+                                canEditOwner
+                              />
                             </div>
                           )}
                         </div>

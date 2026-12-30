@@ -4,6 +4,7 @@ import { Copy, Lock, MessageSquare, Phone, UserCheck } from 'lucide-react';
 import { CompanyController } from '../../../controllers/CompanyController';
 import { useAuth } from '../../../hooks/useAuth';
 import { useToast } from '../../../hooks/useToast';
+import { getTierLimits } from '../../../utils/tierLimitsHelper';
 import { formatWhatsAppDigits, isValidIndianMobile } from '../../../utils/validationHelper';
 import { QuickProfileGateCard } from '../common/QuickProfileGateCard';
 import { Modal } from './Modal';
@@ -43,6 +44,7 @@ export function CallModal({ isOpen, onClose, company, initialChannel = 'call' })
 
   if (!company) return null;
 
+  const tierLimits = getTierLimits(company);
   const contact = company.primaryContact;
   const displayName = revealed?.contactName || contact?.name || '';
   const displayDesig = revealed?.contactDesignation || contact?.designation || '';
@@ -53,8 +55,9 @@ export function CallModal({ isOpen, onClose, company, initialChannel = 'call' })
   const derivedWhatsappDigits =
     formatWhatsAppDigits(rawWhatsapp) ||
     (!isMaskedOnly && isValidIndianMobile(fullPhone) ? formatWhatsAppDigits(fullPhone) : '');
-  const whatsappHref = derivedWhatsappDigits ? `https://wa.me/${derivedWhatsappDigits}` : '';
-  const isWhatsappIntent = initialChannel === 'whatsapp';
+  const whatsappHref =
+    tierLimits.showWhatsApp && derivedWhatsappDigits ? `https://wa.me/${derivedWhatsappDigits}` : '';
+  const isWhatsappIntent = tierLimits.showWhatsApp && initialChannel === 'whatsapp';
 
   const handleCopy = () => {
     if (!fullPhone || isMaskedOnly) return;

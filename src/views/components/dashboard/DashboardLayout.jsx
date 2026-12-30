@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
+import { formatDisplayUserName } from '../../../utils/formatHelper';
 import './DashboardLayout.css';
 
 export function DashboardLayout({
@@ -38,10 +39,18 @@ export function DashboardLayout({
               <div className="dashboard-role-label">
                 {roleLabel}
               </div>
-              <div className="dashboard-user-name">
-                {user?.fullName || user?.email || 'Account'}
+              <div
+                className="dashboard-user-name"
+                title={user?.fullName || user?.email || user?.mobile || 'Account'}
+              >
+                {formatDisplayUserName(user, 22)}
               </div>
-              <div className="dashboard-user-sub">{user?.email || user?.mobile || 'Signed-in Account'}</div>
+              <div
+                className="dashboard-user-sub"
+                title={user?.email || user?.mobile || 'Signed-in Account'}
+              >
+                {user?.email || user?.mobile || 'Signed-in Account'}
+              </div>
             </div>
 
             <nav className="dashboard-nav" aria-label={`${roleLabel} navigation`}>

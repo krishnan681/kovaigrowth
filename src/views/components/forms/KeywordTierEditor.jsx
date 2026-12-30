@@ -17,9 +17,9 @@ const TIERS = [
     label: 'Secondary Keywords',
     hint: 'Core products & services (2x weight)',
     limit: KEYWORD_LIMITS.secondary,
-    badgeBg: '#EAF3FA',
-    badgeColor: '#0F4C81',
-    badgeBorder: 'rgba(15, 76, 129, 0.28)'
+    badgeBg: '#EAF2FF',
+    badgeColor: '#004AAD',
+    badgeBorder: 'rgba(0, 74, 173, 0.28)'
   },
   {
     key: 'third',

@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Crown, Heart, MapPin, MessageSquare, Phone, Send, Star, Tag } from 'lucide-react';
+import { Crown, Heart, MapPin, MessageSquare, Phone, Send, Tag } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { useToast } from '../../../hooks/useToast';
 import { CompanyController } from '../../../controllers/CompanyController';
 import { PAYMENT_PLANS } from '../../../utils/constants';
 import { maskPhoneLast5 } from '../../../utils/formatHelper';
-import { getCompanyTradeSegment } from '../../../utils/tradeSegmentHelper';
+import { createBannerSvg } from '../../../utils/imageHelper';
+import { getTierLimits, isRealImageUrl } from '../../../utils/tierLimitsHelper';
 import { PaidPlanBadge, VerifiedBadge } from '../common/Badge';
 import { SignInPromptModal } from '../modals/SignInPromptModal';
 import './CompanyCard.css';
@@ -114,33 +115,18 @@ export function CompanyCard({
     .filter(Boolean)
     .join(', ');
 
-  const isPlanActive = (() => {
-    if (!company.paymentPlan || company.paymentPlan === 'free') return false;
-    if (!company.paidUntil) return true;
-    try {
-      const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-      return String(company.paidUntil).slice(0, 10) >= todayIso;
-    } catch {
-      return true;
-    }
-  })();
-
-  const activeTier =
-    isPlanActive && company.paymentPlan && company.paymentPlan !== 'free'
-      ? String(company.paymentPlan).toLowerCase()
-      : '';
-  const tierLabel = activeTier ? PAYMENT_PLANS[activeTier]?.label || 'Featured' : '';
+  const tierLimits = getTierLimits(company);
+  const activeTier = tierLimits.tier !== 'free' ? tierLimits.tier : '';
+  const isPlanActive = Boolean(activeTier);
+  const tierLabel = activeTier ? tierLimits.label || 'Featured' : '';
   const tierCardClass = activeTier ? `company-card-tier-${activeTier}` : '';
-  const tradeInfo = getCompanyTradeSegment(company);
-  const resolvedSegment =
-    activeTradeFilter === 'b2b' && tradeInfo.isB2B
-      ? 'b2b'
-      : activeTradeFilter === 'b2c' && tradeInfo.isB2C
-      ? 'b2c'
-      : tradeInfo.code;
-  const segmentCardClass =
-    !activeTier && resolvedSegment ? `company-card-segment-${resolvedSegment}` : '';
-  const cardSurfaceClass = tierCardClass || segmentCardClass;
+  const cardSurfaceClass = tierCardClass;
+  const hasRealCoverImage = Boolean(
+    tierLimits.showCustomCover && isRealImageUrl(company.coverUrl)
+  );
+  const effectiveCoverUrl = hasRealCoverImage
+    ? company.coverUrl
+    : createBannerSvg(company.name, company.businessType, company.id);
 
   const handleToggleFav = (e) => {
     e.preventDefault();
@@ -180,7 +166,7 @@ export function CompanyCard({
         {company.isVerified ? (
           <span className="company-cover-status-pill status-verified">Verified</span>
         ) : !activeTier && company.isFeatured ? (
-          <span className="company-cover-status-pill status-featured">Top Rated</span>
+          <span className="company-cover-status-pill status-featured">Featured</span>
         ) : !activeTier && primaryCat ? (
           <span className="company-cover-cat-pill">{primaryCat}</span>
         ) : null}
@@ -197,17 +183,17 @@ export function CompanyCard({
     return (
       <>
         <article className={`card card-hover company-card search-grid-card ${cardSurfaceClass}`}>
-        <div className="company-card-cover-wrap">
+        <div className={`company-card-cover-wrap ${hasRealCoverImage ? 'company-card-cover-wrap-real' : ''}`}>
           <CompanyDetailTrigger
             canOpen={canOpenDetails}
             to={`/company/${company.slug}`}
-            className="company-card-cover img-hover-zoom d-block"
+            className={`company-card-cover ${hasRealCoverImage ? 'company-card-cover-real' : 'img-hover-zoom'}`}
             onBlockedClick={handleGuestDetailsClick}
             asDiv
           >
-            {company.coverUrl && (
+            {effectiveCoverUrl && (
               <img
-                src={company.coverUrl}
+                src={effectiveCoverUrl}
                 alt={`${company.name}, Coimbatore`}
                 loading="lazy"
               />
@@ -239,16 +225,6 @@ export function CompanyCard({
           </CompanyDetailTrigger>
 
           <div className="sg-meta-line text-xs">
-            {typeof company.rating === 'number' && (
-              <span className="d-inline-flex align-items-center gap-1 fw-700 flex-shrink-0" style={{ color: 'var(--color-text-primary)' }}>
-                <Star size={12} fill="currentColor" style={{ color: 'var(--color-accent-hover)' }} aria-hidden="true" />
-                <span>{company.rating.toFixed(1)}</span>
-                {company.reviewCount > 0 && (
-                  <span className="text-muted fw-normal">({company.reviewCount})</span>
-                )}
-              </span>
-            )}
-
             <span className="text-muted d-inline-flex align-items-center gap-1 min-w-0 text-truncate">
               <MapPin size={11} className="text-primary flex-shrink-0" aria-hidden="true" />
               <span className="text-truncate">{locationText}</span>
@@ -324,18 +300,18 @@ export function CompanyCard({
       className={`card card-hover company-card ${isList ? 'company-card-list' : ''} ${cardSurfaceClass}`}
     >
       <div
-        className={`company-card-cover-wrap ${isList ? 'company-card-thumb-side' : ''}`}
+        className={`company-card-cover-wrap ${isList ? 'company-card-thumb-side' : ''} ${hasRealCoverImage ? 'company-card-cover-wrap-real' : ''}`}
       >
         <CompanyDetailTrigger
           canOpen={canOpenDetails}
           to={`/company/${company.slug}`}
-          className="company-card-cover img-hover-zoom d-block"
+          className={`company-card-cover ${hasRealCoverImage ? 'company-card-cover-real' : 'img-hover-zoom'}`}
           onBlockedClick={handleGuestDetailsClick}
           asDiv
         >
-          {company.coverUrl && (
+          {effectiveCoverUrl && (
             <img
-              src={company.coverUrl}
+              src={effectiveCoverUrl}
               alt={`${company.name}, Coimbatore`}
               loading="lazy"
             />
@@ -343,7 +319,9 @@ export function CompanyCard({
         </CompanyDetailTrigger>
 
         {primaryCat && (
-          <span className="company-cover-cat-pill">{primaryCat}</span>
+          <div className="company-cover-badges">
+            <span className="company-cover-cat-pill">{primaryCat}</span>
+          </div>
         )}
 
         <button
@@ -360,20 +338,7 @@ export function CompanyCard({
       <div className="company-card-body">
         <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
           <div className="d-flex align-items-center gap-2 text-xs">
-            {typeof company.rating === 'number' ? (
-              <span className={isList ? 'rating-badge-solid' : 'company-rating-pill'}>
-                <span>{company.rating.toFixed(1)}</span>
-                <Star size={11} fill="currentColor" aria-hidden="true" />
-                {!isList && company.reviewCount > 0 && (
-                  <span className="text-muted fw-normal">({company.reviewCount})</span>
-                )}
-              </span>
-            ) : (
-              <span className="badge badge-neutral">{company.businessType}</span>
-            )}
-            {isList && company.reviewCount > 0 && (
-              <span className="text-xs text-muted">{company.reviewCount} reviews</span>
-            )}
+            <span className="badge badge-neutral">{company.businessType}</span>
           </div>
 
           <div className="d-flex align-items-center gap-1 flex-wrap">

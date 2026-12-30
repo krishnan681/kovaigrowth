@@ -11,11 +11,11 @@
   padding-inline: clamp(1rem, 2.2vw, 2.25rem);
 }
 
-/* Blue & Yellow Hero Banner matching Coimbatore Directory Search Design */
+/* Brand Cobalt Blue & Yellow Hero Banner matching Coimbatore Directory Search Design */
 .search-page-hero {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #082947 0%, #0F4C81 55%, #165B99 100%);
+  background: linear-gradient(135deg, #002255 0%, #004AAD 58%, #0B63CE 100%);
   border-bottom: 3px solid var(--color-accent);
   padding: 1.45rem 0 1.65rem;
 }
@@ -370,7 +370,7 @@
   padding: 1.05rem 1.35rem;
   border-radius: var(--radius-lg);
   border: 1px solid #C7DBF0;
-  background: linear-gradient(90deg, #EAF3FC 0%, #FFFFFF 65%, #FEF8E7 100%);
+  background: linear-gradient(90deg, #EAF2FF 0%, #FFFFFF 65%, #FEF8E7 100%);
   box-shadow: var(--shadow-xs);
 }
 
@@ -399,7 +399,7 @@
   gap: 0.35rem;
   background-color: var(--color-primary-tint);
   color: var(--color-primary-dark);
-  border: 1px solid rgba(15, 76, 129, 0.25);
+  border: 1px solid rgba(0, 74, 173, 0.25);
   border-radius: var(--radius-pill);
   padding: 0.26rem 0.7rem;
   font-size: 0.78rem;

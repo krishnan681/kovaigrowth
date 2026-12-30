@@ -10,13 +10,15 @@ import { useSEO } from '../../../hooks/useSEO';
 import { useToast } from '../../../hooks/useToast';
 import { BUSINESS_TYPES, ENQUIRY_STATUSES, KEYWORD_LIMITS, LISTING_STATUSES, USER_ROLES } from '../../../utils/constants';
 import { formatDate } from '../../../utils/formatHelper';
-import { processImageUploadFile } from '../../../utils/imageHelper';
+import { createProductSvg, processImageUploadFile } from '../../../utils/imageHelper';
+import { getCompanyProfileProgress, getTierLimits } from '../../../utils/tierLimitsHelper';
 import { AILeadBadge, PaidPlanBadge, StatusBadge, VerifiedBadge } from '../../components/common/Badge';
 import { AuthGate } from '../../components/common/AuthGate';
 import { EmptyState } from '../../components/common/EmptyState';
 import { KeywordTierEditor } from '../../components/forms/KeywordTierEditor';
 import { ListSkeleton } from '../../components/common/LoadingSkeleton';
 import { Pagination } from '../../components/common/Pagination';
+import { ProfileCompletenessBar } from '../../components/common/ProfileCompletenessBar';
 import { DashboardLayout } from '../../components/dashboard/DashboardLayout';
 import { StatCard } from '../../components/dashboard/StatCard';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -149,6 +151,29 @@ export function BusinessDashboardPage() {
       await cb(result.dataUrl, file.name);
     } catch (err) {
       showToast({ type: 'error', message: err?.message || 'Image upload failed.' });
+    }
+  };
+
+  const handleMultiFileUpload = async (inputEvent, cb) => {
+    const inputEl = inputEvent?.target;
+    const files = Array.from(inputEl?.files || []).slice(0, 10);
+    if (inputEl) inputEl.value = '';
+    if (files.length === 0) return;
+
+    const validUrls = [];
+    for (const file of files) {
+      const result = await processImageUploadFile(file);
+      if (!result.valid) {
+        showToast({ type: 'error', title: 'Skipped Invalid Photo', message: `${file.name}: ${result.error}` });
+      } else {
+        validUrls.push(result.dataUrl);
+      }
+    }
+    if (validUrls.length === 0) return;
+    try {
+      await cb(validUrls);
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Photo upload failed.' });
     }
   };
 
@@ -289,21 +314,14 @@ export function BusinessDashboardPage() {
 
   const unreadEnquiryCount = enquiries.filter((e) => e.status === ENQUIRY_STATUSES.NEW).length;
 
-  const isPlanExpired = (() => {
-    if (!company?.paymentPlan || company.paymentPlan === 'free' || !company.paidUntil) {
-      return false;
-    }
-    try {
-      const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-      return String(company.paidUntil).slice(0, 10) < todayIst;
-    } catch {
-      return String(company.paidUntil).slice(0, 10) < new Date().toISOString().slice(0, 10);
-    }
-  })();
-
-  const isPromotedActive = Boolean(
-    company?.paymentPlan && company.paymentPlan !== 'free' && !isPlanExpired
+  const tierLimits = getTierLimits(company);
+  const isPlanExpired = Boolean(
+    company?.paymentPlan &&
+      company.paymentPlan !== 'free' &&
+      company.paidUntil &&
+      tierLimits.tier === 'free'
   );
+  const isPromotedActive = tierLimits.tier !== 'free';
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -422,21 +440,24 @@ export function BusinessDashboardPage() {
             )}
           </div>
         ) : !company && activeTab !== 'settings' ? (
-          <EmptyState
-            icon={Building2}
-            title="No Business Listing Linked to Your Account"
-            description="Submit a new business for admin approval. Existing directory listings remain unchanged until business ownership verification opens later."
-            action={
-              <div className="d-flex gap-2 justify-content-center flex-wrap">
-                <Link to="/search" className="btn btn-outline-primary">
-                  Browse Existing Directory
-                </Link>
-                <Link to="/register-business" className="btn btn-primary">
-                  <Plus size={16} /> Register New Business
-                </Link>
-              </div>
-            }
-          />
+          <div>
+            <ProfileCompletenessBar progress={getCompanyProfileProgress(null)} />
+            <EmptyState
+              icon={Building2}
+              title="No Business Listing Linked to Your Account"
+              description="Submit a new business for admin approval. Existing directory listings remain unchanged until business ownership verification opens later."
+              action={
+                <div className="d-flex gap-2 justify-content-center flex-wrap">
+                  <Link to="/search" className="btn btn-outline-primary">
+                    Browse Existing Directory
+                  </Link>
+                  <Link to="/register-business" className="btn btn-primary">
+                    <Plus size={16} /> Register New Business
+                  </Link>
+                </div>
+              }
+            />
+          </div>
         ) : (
           <>
             {/* OVERVIEW */}
@@ -458,7 +479,7 @@ export function BusinessDashboardPage() {
                     accentColor="var(--color-primary)"
                   />
                   <StatCard label="Total Products" value={company.products.length} icon={Package} />
-                  <StatCard label="Profile Completion" value={`${company.completionPercentage}%`} icon={UserCheck} accentColor="var(--color-success)" />
+                  <StatCard label="Profile Completion" value={`${getCompanyProfileProgress(company).percent}%`} icon={UserCheck} accentColor="var(--color-success)" />
                 </div>
 
                 {company.correctionsRequested && (
@@ -550,6 +571,7 @@ export function BusinessDashboardPage() {
                             : 'Priority tier active (no expiry date set)'}
                         </div>
                       )}
+                      <div className="text-xs text-muted mt-1">{tierLimits.summary}</div>
                     </div>
                     <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
                       {company.status === LISTING_STATUSES.APPROVED && (
@@ -563,14 +585,12 @@ export function BusinessDashboardPage() {
                     </div>
                   </div>
 
-                <div style={{ marginTop: '0.75rem' }}>
-                  <div className="flex-between text-xs fw-600" style={{ marginBottom: '0.35rem' }}>
-                    <span>Profile Completion Strength</span>
-                    <span>{company.completionPercentage}%</span>
-                  </div>
-                  <div style={{ height: 10, backgroundColor: 'var(--color-bg-muted)', borderRadius: 999, overflow: 'hidden' }}>
-                    <div style={{ width: `${company.completionPercentage}%`, height: '100%', backgroundColor: 'var(--color-primary)' }} />
-                  </div>
+                <div style={{ marginTop: '0.85rem' }}>
+                  <ProfileCompletenessBar
+                    progress={getCompanyProfileProgress(company)}
+                    company={company}
+                    onSelectTab={setActiveTab}
+                  />
                 </div>
               </div>
 
@@ -870,7 +890,7 @@ export function BusinessDashboardPage() {
           {/* BRANCHES */}
           {activeTab === 'branches' && (
             <div className="card card-body">
-              <div className="flex-between" style={{ marginBottom: '1rem' }}>
+              <div className="flex-between flex-wrap gap-2" style={{ marginBottom: '0.6rem' }}>
                 <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Addresses &amp; Branches ({company.branches.length})</h2>
                 <button
                   type="button"
@@ -891,6 +911,11 @@ export function BusinessDashboardPage() {
                   <Plus size={15} /> Add Branch
                 </button>
               </div>
+              <p className="text-xs text-muted mb-3">
+                Public profile visibility ({tierLimits.label} tier): up to {tierLimits.maxBranches}{' '}
+                {tierLimits.maxBranches === 1 ? 'branch' : 'branches'} shown publicly
+                {tierLimits.showBranchMap ? ' with interactive Google Maps.' : ' (address text only; Google Map embed unlocks on Platinum & Gold).'}
+              </p>
               <div className="grid-2">
                 {company.branches.map((br) => (
                   <div key={br.id} className="card card-body" style={{ padding: '1rem' }}>
@@ -935,7 +960,7 @@ export function BusinessDashboardPage() {
           {/* PRODUCTS & SERVICES */}
           {activeTab === 'products' && (
             <div className="card card-body">
-              <div className="flex-between" style={{ marginBottom: '1rem' }}>
+              <div className="flex-between flex-wrap gap-2" style={{ marginBottom: '0.6rem' }}>
                 <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Products &amp; Services ({company.products.length})</h2>
                 <button
                   type="button"
@@ -947,6 +972,12 @@ export function BusinessDashboardPage() {
                   <Plus size={15} /> Add Product / Service
                 </button>
               </div>
+              <p className="text-xs text-muted mb-3">
+                Public profile visibility ({tierLimits.label} tier):{' '}
+                {tierLimits.maxProducts > 0
+                  ? `up to ${tierLimits.maxProducts} items with descriptions & photos display publicly.`
+                  : 'product catalog showcase is hidden on Standard profiles and unlocks automatically on Silver (3), Platinum (6), and Gold (all items).'}
+              </p>
               <div className="grid-2">
                 {company.products
                   .slice(
@@ -956,16 +987,21 @@ export function BusinessDashboardPage() {
                   .map((prod) => (
                     <div key={prod.id} className="card card-body" style={{ display: 'flex', gap: '1rem', padding: '1rem' }}>
                       <img
-                        src={prod.imageUrl}
+                        src={prod.imageUrl || createProductSvg(prod.name, prod.type || 'Product')}
                         alt={prod.name}
                         style={{ width: 76, height: 76, borderRadius: 6, objectFit: 'cover', flexShrink: 0, border: '1px solid var(--color-border)' }}
                       />
-                      <div style={{ flex: 1 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="flex-between">
                           <span className="fw-600 text-sm">{prod.name}</span>
                           <span className="badge badge-neutral">{prod.type}</span>
                         </div>
                         <div className="text-xs text-primary fw-600" style={{ margin: '0.2rem 0' }}>{prod.priceRange || 'Price on Request'}</div>
+                        {prod.description && (
+                          <p className="text-xs text-muted mb-1" style={{ lineHeight: 1.45 }}>
+                            {prod.description}
+                          </p>
+                        )}
                         <div style={{ display: 'flex', gap: '0.45rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
                           <button type="button" className="btn btn-outline btn-sm" onClick={() => setProductPreview(prod)}>
                             Preview
@@ -1010,12 +1046,18 @@ export function BusinessDashboardPage() {
           {/* IMAGE GALLERY */}
           {activeTab === 'gallery' && (
             <div className="card card-body">
-              <h2 style={{ fontSize: '1.15rem', marginBottom: '1rem' }}>Image Gallery Management</h2>
+              <h2 style={{ fontSize: '1.15rem', marginBottom: '0.4rem' }}>Image Gallery Management</h2>
+              <p className="text-xs text-muted mb-3">
+                Public profile visibility ({tierLimits.label} tier):{' '}
+                {tierLimits.maxGalleryPhotos > 0
+                  ? `custom ${tierLimits.showCustomCover ? 'banner & logo with ' : 'logo with '}up to ${tierLimits.maxGalleryPhotos} showcase photos display publicly.`
+                  : 'gallery & custom banner remain saved here and unlock on Silver (banner + logo + 2 photos), Platinum (banner + 4 photos), and Gold (all photos).'}
+              </p>
               <div className="grid-2" style={{ marginBottom: '1.5rem' }}>
                 <div className="card card-body">
                   <div className="fw-600 text-sm" style={{ marginBottom: '0.5rem' }}>Company Logo</div>
                   <div className="flex-center">
-                    <img src={company.logoUrl} alt="Logo" style={{ width: 64, height: 64, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--color-border)' }} />
+                    <img src={company.logoUrl} alt="Logo" style={{ width: 64, height: 64, borderRadius: 8, objectFit: 'contain', backgroundColor: '#FFFFFF', padding: 2, border: '1px solid var(--color-border)' }} />
                     <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
                       <Upload size={14} /> Replace Logo
                       <input
@@ -1037,7 +1079,7 @@ export function BusinessDashboardPage() {
                 <div className="card card-body">
                   <div className="fw-600 text-sm" style={{ marginBottom: '0.5rem' }}>Cover Banner</div>
                   <div className="flex-center">
-                    <img src={company.coverUrl} alt="Cover" style={{ width: 110, height: 64, borderRadius: 6, objectFit: 'cover', border: '1px solid var(--color-border)' }} />
+                    <img src={company.coverUrl} alt="Cover" style={{ width: 110, height: 64, borderRadius: 6, objectFit: 'contain', backgroundColor: '#FFFFFF', padding: 2, border: '1px solid var(--color-border)' }} />
                     <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
                       <Upload size={14} /> Replace Cover
                       <input
@@ -1057,21 +1099,22 @@ export function BusinessDashboardPage() {
                 </div>
               </div>
 
-              <div className="flex-between" style={{ marginBottom: '0.75rem' }}>
-                <h3 style={{ fontSize: '1rem', margin: 0 }}>Gallery Photos ({company.galleryImages.length})</h3>
+              <div className="flex-between" style={{ marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <h3 style={{ fontSize: '1rem', margin: 0 }}>Gallery &amp; Product Photos ({company.galleryImages.length})</h3>
                 <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
-                  <Plus size={14} /> Add Gallery Image
+                  <Plus size={14} /> Add Photos (Multiple)
                   <input
                     type="file"
                     accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                    multiple
                     hidden
                     onChange={(e) =>
-                      handleFileUpload(e, async (url) => {
+                      handleMultiFileUpload(e, async (urls) => {
                         const updated = await CompanyController.updateCompany(company.id, {
-                          galleryImages: [...company.galleryImages, url]
+                          galleryImages: [...company.galleryImages, ...urls]
                         });
                         applyCompanyUpdate(updated);
-                        showToast({ type: 'success', message: 'Image added to gallery.' });
+                        showToast({ type: 'success', message: `${urls.length} photo${urls.length === 1 ? '' : 's'} added to gallery.` });
                       })
                     }
                   />
@@ -1083,7 +1126,7 @@ export function BusinessDashboardPage() {
                     <img
                       src={img}
                       alt={`Gallery ${idx + 1}`}
-                      style={{ width: '100%', height: 120, objectFit: 'cover', cursor: 'pointer' }}
+                      style={{ width: '100%', height: 120, objectFit: 'contain', backgroundColor: '#FFFFFF', padding: 4, cursor: 'pointer' }}
                       onClick={() => setLightbox({ url: img, caption: `Gallery Image ${idx + 1}` })}
                     />
                     <div style={{ padding: '0.45rem', textAlign: 'right' }}>
@@ -1115,7 +1158,7 @@ export function BusinessDashboardPage() {
           {/* CERTIFICATIONS */}
           {activeTab === 'certifications' && (
             <div className="card card-body">
-              <div className="flex-between" style={{ marginBottom: '1rem' }}>
+              <div className="flex-between flex-wrap gap-2" style={{ marginBottom: '0.6rem' }}>
                 <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Certifications ({company.certifications.length})</h2>
                 <button
                   type="button"
@@ -1125,6 +1168,12 @@ export function BusinessDashboardPage() {
                   <Plus size={15} /> Add Certificate Image
                 </button>
               </div>
+              <p className="text-xs text-muted mb-3">
+                Public profile visibility ({tierLimits.label} tier):{' '}
+                {tierLimits.maxCertifications > 0
+                  ? `all saved certificates display publicly on ${tierLimits.label}.`
+                  : 'certifications display publicly exclusively on Gold listings.'}
+              </p>
               <div className="grid-2">
                 {company.certifications.map((cert, certIdx) => (
                   <div key={cert.id} className="card card-body" style={{ padding: '1rem' }}>
@@ -1135,7 +1184,9 @@ export function BusinessDashboardPage() {
                         style={{
                           width: '100%',
                           height: 150,
-                          objectFit: 'cover',
+                          objectFit: 'contain',
+                          backgroundColor: '#FFFFFF',
+                          padding: 4,
                           borderRadius: 6,
                           border: '1px solid var(--color-border)',
                           marginBottom: '0.75rem',
@@ -1624,7 +1675,7 @@ export function BusinessDashboardPage() {
                 </select>
               </div>
             </div>
-            <div className="grid-2">
+            <div className="grid-3">
               <div className="form-group">
                 <label className="form-label">Price / Range</label>
                 <input
@@ -1632,6 +1683,16 @@ export function BusinessDashboardPage() {
                   className="form-control"
                   value={productModal.priceRange}
                   onChange={(e) => setProductModal((p) => ({ ...p, priceRange: e.target.value }))}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Unit</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Unit / Kg / Set"
+                  value={productModal.unit || ''}
+                  onChange={(e) => setProductModal((p) => ({ ...p, unit: e.target.value }))}
                 />
               </div>
               <div className="form-group">
@@ -1645,18 +1706,18 @@ export function BusinessDashboardPage() {
               </div>
             </div>
             <div className="form-group">
-              <label className="form-label">Description</label>
+              <label className="form-label">Product / Service Description</label>
               <textarea
                 rows={3}
                 className="form-control"
-                required
+                placeholder="Detailed specifications, materials, capacity, and applications..."
                 value={productModal.description}
                 onChange={(e) => setProductModal((p) => ({ ...p, description: e.target.value }))}
               />
             </div>
-            <div className="form-group">
+            <div className="form-group d-flex align-items-center gap-2 flex-wrap">
               <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-                <Upload size={14} /> Upload Image
+                <Upload size={14} /> {productModal.imageUrl ? 'Replace Photo' : 'Upload Product Photo'}
                 <input
                   type="file"
                   accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
@@ -1666,6 +1727,23 @@ export function BusinessDashboardPage() {
                   }
                 />
               </label>
+              {productModal.imageUrl && (
+                <>
+                  <img
+                    src={productModal.imageUrl}
+                    alt="Product upload preview"
+                    style={{ width: 64, height: 48, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--color-border)' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ color: 'var(--color-danger)' }}
+                    onClick={() => setProductModal((p) => ({ ...p, imageUrl: '' }))}
+                  >
+                    Remove
+                  </button>
+                </>
+              )}
             </div>
             <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Save Item</button>
           </form>

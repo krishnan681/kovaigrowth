@@ -13,7 +13,6 @@ import {
   Send,
   ShieldCheck,
   SlidersHorizontal,
-  Star,
   Store,
   Tag,
   X,
@@ -53,7 +52,6 @@ const INITIAL_FILTERS = {
   verifiedOnly: false,
   trustedOnly: false,
   productServiceQuery: '',
-  minRating: 0,
   sortBy: 'relevance',
   shuffleSeed: 101,
   useAIIntent: true,
@@ -85,7 +83,7 @@ export function SearchPage() {
       tradeSegment: rawSeg,
       categoryId: searchParams.get('category') || '',
       businessType: searchParams.get('businessType') || '',
-      sortBy: searchParams.get('sort') || 'relevance',
+      sortBy: searchParams.get('sort') === 'rating_desc' ? 'relevance' : searchParams.get('sort') || 'relevance',
       shuffleSeed: typeof window !== 'undefined' ? Date.now() : 101,
       page: parsePositiveInt(searchParams.get('page'), 1),
       pageSize: ALLOWED_URL_SIZES.includes(rawSize) ? rawSize : 20
@@ -124,7 +122,8 @@ export function SearchPage() {
     const nextSeg = normalizeTradeSegment(searchParams.get('segment'));
     const cat = searchParams.get('category') || '';
     const btype = searchParams.get('businessType') || '';
-    const sort = searchParams.get('sort') || 'relevance';
+    const rawSort = searchParams.get('sort') || 'relevance';
+    const sort = rawSort === 'rating_desc' ? 'relevance' : rawSort;
     const nextPage = parsePositiveInt(searchParams.get('page'), 1);
     const rawSize = parsePositiveInt(searchParams.get('size'), 20);
     const nextSize = ALLOWED_URL_SIZES.includes(rawSize) ? rawSize : 20;
@@ -263,7 +262,6 @@ export function SearchPage() {
   if (filters.businessType) activeChips.push({ key: 'businessType', label: filters.businessType });
   if (filters.verifiedOnly) activeChips.push({ key: 'verifiedOnly', label: 'Verified' });
   if (filters.trustedOnly) activeChips.push({ key: 'trustedOnly', label: 'Trusted' });
-  if (filters.minRating > 0) activeChips.push({ key: 'minRating', label: `${filters.minRating}+ Rating` });
   if (filters.productServiceQuery) activeChips.push({ key: 'productServiceQuery', label: `Item: ${filters.productServiceQuery}` });
 
   const mapPins = useMemo(
@@ -299,7 +297,7 @@ export function SearchPage() {
                 Find the Best Businesses in <span className="search-hero-city">Coimbatore</span>
               </h1>
               <p className="search-hero-sub mb-0">
-                Explore local business listings, compare ratings, and connect quickly.
+                Explore local business listings, compare services, and connect quickly.
               </p>
             </div>
 
@@ -393,7 +391,6 @@ export function SearchPage() {
                       onChange={(e) => updateFilters({ sortBy: e.target.value })}
                     >
                       <option value="relevance">Most Relevant</option>
-                      <option value="rating_desc">Highest Rated</option>
                       <option value="recent">Newest Added</option>
                       <option value="name_asc">Name (A–Z)</option>
                     </select>
@@ -443,8 +440,6 @@ export function SearchPage() {
                           onClick={() => {
                             if (chip.key === 'verifiedOnly' || chip.key === 'trustedOnly') {
                               updateFilters({ [chip.key]: false });
-                            } else if (chip.key === 'minRating') {
-                              updateFilters({ minRating: 0 });
                             } else if (chip.key === 'categoryId') {
                               updateFilters({ categoryId: '', subcategoryId: '' });
                             } else {
@@ -486,24 +481,6 @@ export function SearchPage() {
               </div>
 
               <div className="search-quick-pills" role="region" aria-label="Quick listing filters">
-                <button
-                  type="button"
-                  className={`quick-highlight-pill ${filters.sortBy === 'rating_desc' && filters.minRating >= 4.5 ? 'active' : ''}`}
-                  onClick={() => {
-                    const isActive = filters.sortBy === 'rating_desc' && filters.minRating >= 4.5;
-                    updateFilters(
-                      isActive
-                        ? { sortBy: 'relevance', minRating: 0 }
-                        : { sortBy: 'rating_desc', minRating: 4.5 }
-                    );
-                  }}
-                >
-                  <span className="qh-icon qh-icon-yellow">
-                    <Star size={14} fill="currentColor" aria-hidden="true" />
-                  </span>
-                  <span>Top Rated Businesses</span>
-                </button>
-
                 <button
                   type="button"
                   className={`quick-highlight-pill ${filters.verifiedOnly ? 'active' : ''}`}
@@ -574,7 +551,7 @@ export function SearchPage() {
               ) : !searchError && results.items.length === 0 ? (
                 <EmptyState
                   title="No approved business listings found"
-                  description="No approved businesses matched your search or filter selection. Try adjusting your keyword, switching search mode, or lowering minimum rating."
+                  description="No approved businesses matched your search or filter selection. Try adjusting your keyword or switching search mode."
                   actionLabel="Reset All Filters"
                   onAction={handleClearFilters}
                 />

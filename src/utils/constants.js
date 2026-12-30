@@ -66,10 +66,10 @@ export const TRADE_SEGMENTS = [
 ];
 
 export const PAYMENT_PLANS = {
-  free: { id: 'free', label: 'Standard', weight: 0, badge: 'Standard' },
+  gold: { id: 'gold', label: 'Gold', weight: 3, badge: 'Gold' },
+  platinum: { id: 'platinum', label: 'Platinum', weight: 2, badge: 'Platinum' },
   silver: { id: 'silver', label: 'Silver', weight: 1, badge: 'Silver' },
-  gold: { id: 'gold', label: 'Gold', weight: 2, badge: 'Gold' },
-  platinum: { id: 'platinum', label: 'Platinum', weight: 3, badge: 'Platinum' }
+  free: { id: 'free', label: 'Standard', weight: 0, badge: 'Standard' }
 };
 
 export const DAYS_OF_WEEK = [

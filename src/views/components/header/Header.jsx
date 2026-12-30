@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Clock,
+  Headphones,
   LogOut,
+  MapPin,
   Menu,
   PlusCircle,
   User,
@@ -9,7 +12,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { USER_ROLES } from '../../../utils/constants';
-import { BrandMark } from '../common/BrandMark';
+import { formatDisplayUserName } from '../../../utils/formatHelper';
+import { BrandLogo } from '../common/BrandMark';
 import './Header.css';
 
 export function Header() {
@@ -42,14 +46,33 @@ export function Header() {
 
   return (
     <header className={`site-header ${scrolled ? 'scrolled' : ''}`}>
-      <div className="container header-main-row">
-        <Link to="/" className="brand-logo" aria-label="KovaiGrowth Home">
-          <BrandMark size={24} />
-          <div>
-            <span className="brand-name">
-              Kovai<span className="brand-text-highlight">Growth</span>
+      <div className="header-top-bar">
+        <div className="container header-top-row">
+          <div className="header-top-info">
+            <span className="header-top-item">
+              <MapPin size={13} className="header-top-icon" aria-hidden="true" />
+              <span>Coimbatore, Tamil Nadu</span>
             </span>
+            <span className="header-top-item hide-xs">
+              <Clock size={13} className="header-top-icon" aria-hidden="true" />
+              <span>Mon–Sat: 9 AM – 6 PM</span>
+            </span>
+            <a href="tel:+919047892478" className="header-top-item header-top-phone">
+              <Headphones size={13} className="header-top-icon" aria-hidden="true" />
+              <span>90478 92478</span>
+            </a>
           </div>
+
+          <Link to="/register-business" className="header-top-cta-btn">
+            <PlusCircle size={14} aria-hidden="true" />
+            <span>List Your Business</span>
+          </Link>
+        </div>
+      </div>
+
+      <div className="container header-main-row">
+        <Link to="/" className="brand-logo" aria-label="Ko-Y Growth Home">
+          <BrandLogo size="md" />
         </Link>
 
         <nav className="desktop-nav" aria-label="Primary navigation">
@@ -83,10 +106,14 @@ export function Header() {
         <div className="header-actions">
           {user ? (
             <div className="d-flex align-items-center gap-2 hide-mobile">
-              <Link to={dashboardRoute} className="header-account-pill">
-                <User size={14} className="text-primary" />
-                <span>
-                  {(user.fullName || user.email || 'Account').trim().split(' ')[0].split('@')[0]}
+              <Link
+                to={dashboardRoute}
+                className="header-account-pill"
+                title={user.fullName || user.email || user.mobile || 'Account'}
+              >
+                <User size={14} className="text-primary flex-shrink-0" aria-hidden="true" />
+                <span className="header-account-name">
+                  {formatDisplayUserName(user, 12)}
                 </span>
               </Link>
               <button
@@ -107,11 +134,6 @@ export function Header() {
               <span>Login / Sign Up</span>
             </Link>
           )}
-
-          <Link to="/register-business" className="btn btn-primary btn-sm header-cta-btn hide-mobile">
-            <PlusCircle size={15} />
-            List Your Business
-          </Link>
 
           <button
             type="button"
@@ -134,9 +156,7 @@ export function Header() {
         >
           <div className="mobile-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="flex-between" style={{ paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
-              <span className="brand-name">
-                Kovai<span className="brand-text-highlight">Growth</span>
-              </span>
+              <BrandLogo size="sm" />
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -181,6 +201,15 @@ export function Header() {
 
             {user ? (
               <div className="d-flex flex-column gap-2">
+                <div
+                  className="mobile-drawer-user"
+                  title={user.fullName || user.email || user.mobile || 'Account'}
+                >
+                  <User size={14} className="text-primary flex-shrink-0" aria-hidden="true" />
+                  <span className="mobile-drawer-user-name">
+                    {formatDisplayUserName(user, 18)}
+                  </span>
+                </div>
                 <Link to={dashboardRoute} className="btn btn-outline" onClick={() => setMenuOpen(false)}>
                   My Profile
                 </Link>

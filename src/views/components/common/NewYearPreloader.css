@@ -1,0 +1,204 @@
+.ny-preloader.kg-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1540;
+  display: grid;
+  place-items: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(3.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at center, #f5f8ff 0%, #ffffff 65%);
+  overflow-x: hidden;
+  overflow-y: auto;
+  transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+
+.ny-preloader.kg-loader.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.kg-loader .kg-stage {
+  width: min(90vw, 520px);
+  max-width: 100%;
+  text-align: center;
+  margin-inline: auto;
+}
+
+.kg-loader .kg-orbit {
+  width: min(64vw, 280px, 42vh);
+  aspect-ratio: 1;
+  margin: auto;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.kg-loader .kg-ring {
+  position: absolute;
+  inset: 8%;
+  border: 1px solid rgba(10, 61, 158, 0.1);
+  border-radius: 50%;
+}
+
+.kg-loader .kg-ring:nth-child(2) {
+  inset: 0;
+  border-style: dashed;
+  animation: kgOrbitSpin 12s linear infinite;
+}
+
+.kg-loader .kg-ring:nth-child(3) {
+  inset: 16%;
+  border: 1px solid rgba(232, 18, 29, 0.15);
+  animation: kgOrbitSpin 5s linear infinite reverse;
+}
+
+.kg-loader .kg-ring::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0a3d9e;
+  top: 50%;
+  left: -4px;
+  box-shadow: 0 0 12px rgba(10, 61, 158, 0.4);
+}
+
+.kg-loader .kg-ring:nth-child(3)::after {
+  background: #e8121d;
+  box-shadow: 0 0 12px rgba(232, 18, 29, 0.4);
+}
+
+.kg-loader .kg-core {
+  width: 58%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 12px 50px rgba(10, 61, 158, 0.08);
+  display: grid;
+  place-items: center;
+  padding: 6%;
+  animation: kgOrbitBreathe 2s ease-in-out infinite;
+}
+
+.kg-loader .kg-core img {
+  width: 96%;
+  max-width: 100%;
+  height: auto;
+  max-height: 75%;
+  object-fit: contain;
+  display: block;
+}
+
+.kg-loader .kg-count {
+  font-size: clamp(2.5rem, 8vw, 4.4rem);
+  font-weight: 800;
+  color: #0a3d9e;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  margin-top: clamp(16px, 3.5vh, 28px);
+  font-variant-numeric: tabular-nums;
+}
+
+.kg-loader .kg-count span {
+  font-size: 0.42em;
+  color: #e8121d;
+  letter-spacing: 0;
+  margin-left: 4px;
+}
+
+.kg-loader .kg-track {
+  height: 3px;
+  width: min(160px, 55vw);
+  margin: clamp(14px, 2.5vh, 22px) auto 14px;
+  background: rgba(10, 61, 158, 0.1);
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.kg-loader .kg-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #0a3d9e, #e8121d);
+}
+
+.kg-loader .kg-message {
+  font-size: clamp(0.68rem, 2vw, 0.78rem);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #63718c;
+  min-height: 1.2em;
+  padding-inline: 0.5rem;
+}
+
+.kg-loader .kg-brand {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: #8390a6;
+  padding-inline: 1rem;
+}
+
+@keyframes kgOrbitSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes kgOrbitBreathe {
+  50% {
+    transform: scale(1.045);
+    box-shadow: 0 12px 60px rgba(10, 61, 158, 0.15);
+  }
+}
+
+@media (max-height: 520px) {
+  .ny-preloader.kg-loader {
+    padding-bottom: 1rem;
+  }
+
+  .kg-loader .kg-count {
+    font-size: clamp(1.75rem, 6vh, 2.5rem);
+    margin-top: 12px;
+  }
+
+  .kg-loader .kg-track {
+    margin: 10px auto;
+  }
+
+  .kg-loader .kg-brand {
+    position: static;
+    margin-top: 14px;
+  }
+}
+
+@media (min-width: 1800px) {
+  .kg-loader .kg-stage {
+    width: min(88vw, 640px);
+  }
+
+  .kg-loader .kg-orbit {
+    width: min(62vw, 340px, 42vh);
+  }
+
+  .kg-loader .kg-message {
+    font-size: 0.9rem;
+  }
+
+  .kg-loader .kg-brand {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-preloader.kg-loader,
+  .kg-loader .kg-ring,
+  .kg-loader .kg-core {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,167 @@
+.cookie-consent-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 950;
+  background-color: #000000;
+  color: #FFFFFF;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.35);
+  padding: 0.95rem 0 max(0.95rem, env(safe-area-inset-bottom));
+}
+
+.cookie-consent-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.cookie-consent-copy {
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: #F1F5F9;
+  max-width: 720px;
+}
+
+.cookie-consent-notice-link {
+  color: #FFFFFF;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 500;
+}
+
+.cookie-consent-notice-link:hover {
+  color: var(--color-accent);
+}
+
+.cookie-consent-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.cookie-consent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.55rem 1.05rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.cookie-consent-btn-green {
+  background-color: #4D8B31;
+  color: #FFFFFF;
+}
+
+.cookie-consent-btn-green:hover {
+  background-color: #3F7527;
+}
+
+.cookie-consent-btn-settings {
+  background-color: transparent;
+  color: #FFFFFF;
+  padding-inline: 0.65rem;
+}
+
+.cookie-consent-btn-settings:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.cookie-pref-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.cookie-pref-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-light);
+}
+
+.cookie-pref-toggle-row {
+  cursor: pointer;
+}
+
+.cookie-pref-meta {
+  min-width: 0;
+}
+
+.cookie-pref-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 0.2rem;
+}
+
+.cookie-pref-desc {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+.cookie-switch-input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: #4D8B31;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.cookie-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 991.98px) {
+  .cookie-consent-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.85rem;
+  }
+
+  .cookie-consent-copy {
+    max-width: 100%;
+    font-size: 0.83rem;
+  }
+
+  .cookie-consent-actions {
+    width: 100%;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .cookie-consent-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cookie-consent-btn-settings {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding-left: 0;
+  }
+}

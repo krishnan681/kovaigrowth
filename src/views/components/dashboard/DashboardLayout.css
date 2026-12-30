@@ -41,13 +41,17 @@
   font-size: 1rem;
   font-weight: 700;
   color: #FFFFFF;
-  word-break: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dashboard-user-sub {
   font-size: 0.76rem;
   color: var(--color-text-on-dark-muted);
-  word-break: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dashboard-nav {

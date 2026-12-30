@@ -6,7 +6,7 @@ import { useSEO } from '../../../hooks/useSEO';
 import { useToast } from '../../../hooks/useToast';
 import { USER_ROLES } from '../../../utils/constants';
 import { shouldShowOnboardingForUser } from '../../../models/UserModel';
-import { BrandMark } from '../../components/common/BrandMark';
+import { BrandLogo } from '../../components/common/BrandMark';
 
 function GoogleLogoIcon() {
   return (
@@ -170,11 +170,8 @@ export function LoginPage() {
                 }}
               >
                 <div>
-                  <Link to="/" className="d-inline-flex align-items-center gap-2 mb-4 text-decoration-none">
-                    <BrandMark size={24} light />
-                    <span className="brand-name" style={{ color: '#FFFFFF' }}>
-                      Kovai<span style={{ color: 'var(--color-accent)' }}>Growth</span>
-                    </span>
+                  <Link to="/" className="d-inline-flex align-items-center mb-4 text-decoration-none" aria-label="Ko-Y Growth Home">
+                    <BrandLogo light size="sm" />
                   </Link>
                   <h2 className="h3 fw-bold mb-3" style={{ color: '#FFFFFF' }}>
                     Discover Local.<br />Grow Local.

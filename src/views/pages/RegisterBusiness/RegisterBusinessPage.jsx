@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
+  Image as ImageIcon,
   Plus,
   Trash2,
   Upload,
@@ -159,6 +160,28 @@ export function RegisterBusinessPage() {
       return;
     }
     callback(result.dataUrl, file.name);
+  };
+
+  const handleMultiFilePreview = async (inputEvent, callback) => {
+    const inputEl = inputEvent?.target;
+    const files = Array.from(inputEl?.files || []).slice(0, 10);
+    if (inputEl) {
+      inputEl.value = '';
+    }
+    if (files.length === 0) return;
+
+    const validUrls = [];
+    for (const file of files) {
+      const result = await processImageUploadFile(file);
+      if (!result.valid) {
+        showToast({ type: 'error', title: 'Skipped Invalid Photo', message: `${file.name}: ${result.error}` });
+      } else {
+        validUrls.push(result.dataUrl);
+      }
+    }
+    if (validUrls.length > 0) {
+      callback(validUrls);
+    }
   };
 
   const goStep = (nextStep) => {
@@ -908,12 +931,47 @@ export function RegisterBusinessPage() {
                       </div>
                     </div>
 
+                    <div className="grid-2">
+                      <div className="form-group">
+                        <label className="form-label">Unit</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Unit / Kg / Set / Piece"
+                          value={prod.unit || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFormData((prev) => ({
+                              ...prev,
+                              products: prev.products.map((p) => (p.id === prod.id ? { ...p, unit: val } : p))
+                            }));
+                          }}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Minimum Order Qty (MOQ)</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. 10 Units / No Minimum"
+                          value={prod.moq || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFormData((prev) => ({
+                              ...prev,
+                              products: prev.products.map((p) => (p.id === prod.id ? { ...p, moq: val } : p))
+                            }));
+                          }}
+                        />
+                      </div>
+                    </div>
+
                     <div className="form-group">
-                      <label className="form-label">Description</label>
+                      <label className="form-label">Product / Service Description</label>
                       <textarea
-                        rows={2}
+                        rows={3}
                         className="form-control"
-                        placeholder="Specifications, dimensions, or service overview"
+                        placeholder="Describe specifications, materials, size, applications, and delivery details..."
                         value={prod.description}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -925,9 +983,9 @@ export function RegisterBusinessPage() {
                       />
                     </div>
 
-                    <div className="flex-center">
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
                       <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-                        <Upload size={14} /> Upload Product / Service Image
+                        <Upload size={14} /> {prod.imageUrl ? 'Replace Product Photo' : 'Upload Product / Service Photo'}
                         <input
                           type="file"
                           accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
@@ -943,11 +1001,132 @@ export function RegisterBusinessPage() {
                         />
                       </label>
                       {prod.imageUrl && (
-                        <img src={prod.imageUrl} alt="Product preview" style={{ width: 64, height: 46, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--color-border)' }} />
+                        <>
+                          <img src={prod.imageUrl} alt="Product preview" style={{ width: 64, height: 46, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--color-border)' }} />
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            style={{ color: 'var(--color-danger)' }}
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                products: prev.products.map((p) => (p.id === prod.id ? { ...p, imageUrl: '' } : p))
+                              }))
+                            }
+                          >
+                            Remove Photo
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
                 ))}
+              </div>
+
+              {/* Cover Banner & Business / Product Photo Gallery */}
+              <div>
+                <div className="flex-between" style={{ marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div className="flex-center">
+                    <ImageIcon size={19} className="text-primary" />
+                    <h3 style={{ fontSize: '1.15rem', margin: 0 }}>Business Photos, Cover Banner &amp; Gallery</h3>
+                  </div>
+                </div>
+
+                <div className="review-block">
+                  <div className="grid-2">
+                    <div className="form-group mb-0">
+                      <label className="form-label">Cover Banner Photo</label>
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                          <Upload size={14} /> {formData.images.coverUrl ? 'Replace Banner' : 'Upload Cover Banner'}
+                          <input
+                            type="file"
+                            accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                            hidden
+                            onChange={(e) =>
+                              handleFilePreview(e, (url) => updateNested('images', 'coverUrl', url))
+                            }
+                          />
+                        </label>
+                        {formData.images.coverUrl && (
+                          <>
+                            <img
+                              src={formData.images.coverUrl}
+                              alt="Cover banner preview"
+                              style={{ width: 92, height: 48, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--color-border)' }}
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              style={{ color: 'var(--color-danger)' }}
+                              onClick={() => updateNested('images', 'coverUrl', '')}
+                            >
+                              Clear
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="form-group mb-0">
+                      <label className="form-label">Gallery Photos ({formData.images.galleryImages.length} selected)</label>
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        <label className="btn btn-outline-primary btn-sm" style={{ cursor: 'pointer' }}>
+                          <Upload size={14} /> Upload Photos (Multiple)
+                          <input
+                            type="file"
+                            accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                            multiple
+                            hidden
+                            onChange={(e) =>
+                              handleMultiFilePreview(e, (urls) =>
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  images: {
+                                    ...prev.images,
+                                    galleryImages: [...prev.images.galleryImages, ...urls]
+                                  }
+                                }))
+                              )
+                            }
+                          />
+                        </label>
+                        <span className="text-xs text-muted">PNG, JPG, WebP up to 8 MB each</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {formData.images.galleryImages.length > 0 && (
+                    <div className="d-flex flex-wrap gap-2 mt-3">
+                      {formData.images.galleryImages.map((imgUrl, gIdx) => (
+                        <div key={`reg-gal-${gIdx}`} className="position-relative" style={{ width: 88 }}>
+                          <img
+                            src={imgUrl}
+                            alt={`Gallery upload ${gIdx + 1}`}
+                            style={{ width: 88, height: 64, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--color-border)' }}
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Remove gallery photo ${gIdx + 1}`}
+                            className="btn btn-ghost btn-sm"
+                            style={{ padding: '0.15rem 0.35rem', color: 'var(--color-danger)', fontSize: '0.72rem', width: '100%' }}
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                images: {
+                                  ...prev.images,
+                                  galleryImages: prev.images.galleryImages.filter((_, i) => i !== gIdx)
+                                }
+                              }))
+                            }
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Certifications (ISO etc.) — Image Upload Only */}
@@ -1176,7 +1355,7 @@ export function RegisterBusinessPage() {
                   Products / Services: {formData.products.filter((p) => p.name.trim()).map((p) => p.name).join(', ') || 'None entered'}
                 </div>
                 <div className="text-xs text-muted" style={{ marginTop: 4 }}>
-                  Certifications: {uploadedCertCount > 0 ? `${uploadedCertCount} certificate image(s) uploaded` : 'None uploaded'}
+                  Certifications: {uploadedCertCount > 0 ? `${uploadedCertCount} certificate image(s) uploaded` : 'None uploaded'} | Photos: {formData.images.galleryImages.length + (formData.images.coverUrl ? 1 : 0) + (formData.images.logoUrl ? 1 : 0)} uploaded
                 </div>
                 <div className="text-xs text-muted" style={{ marginTop: 4 }}>
                   Sample Monday Hours: {formData.timings[0]?.isClosed ? 'Closed' : `${formatTime12h(formData.timings[0]?.openTime)} – ${formatTime12h(formData.timings[0]?.closeTime)}`}

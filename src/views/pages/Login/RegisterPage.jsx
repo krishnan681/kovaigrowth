@@ -7,7 +7,7 @@ import { useToast } from '../../../hooks/useToast';
 import { shouldShowOnboardingForUser } from '../../../models/UserModel';
 import { USER_ROLES } from '../../../utils/constants';
 import { normalizeIndianPhoneE164 } from '../../../utils/validationHelper';
-import { BrandMark } from '../../components/common/BrandMark';
+import { BrandLogo } from '../../components/common/BrandMark';
 
 function GoogleLogoIcon() {
   return (
@@ -249,11 +249,8 @@ export function RegisterPage() {
                 }}
               >
                 <div>
-                  <Link to="/" className="d-inline-flex align-items-center gap-2 mb-4 text-decoration-none">
-                    <BrandMark size={24} light />
-                    <span className="brand-name" style={{ color: '#FFFFFF' }}>
-                      Kovai<span style={{ color: 'var(--color-accent)' }}>Growth</span>
-                    </span>
+                  <Link to="/" className="d-inline-flex align-items-center mb-4 text-decoration-none" aria-label="Ko-Y Growth Home">
+                    <BrandLogo light size="sm" />
                   </Link>
                   <h2 className="h3 fw-bold mb-3" style={{ color: '#FFFFFF' }}>
                     Join Coimbatore&apos;s Local Community.
@@ -360,7 +357,7 @@ export function RegisterPage() {
                           <div className="fw-600">Mobile number already registered</div>
                           <div>
                             An account already exists for this number.{' '}
-                            <Link to="/login" className="fw-600 text-decoration-underline" style={{ color: '#0F4C81' }}>
+                            <Link to="/login" className="fw-600 text-decoration-underline" style={{ color: '#004AAD' }}>
                               Sign in instead
                             </Link>{' '}
                             or use another mobile number.
@@ -373,9 +370,9 @@ export function RegisterPage() {
                         className="mt-2 p-2 px-3 small d-flex align-items-start gap-2"
                         role="status"
                         style={{
-                          backgroundColor: '#EAF3FC',
+                          backgroundColor: '#EAF2FF',
                           border: '1px solid #B5D0EA',
-                          color: '#0A2E4D',
+                          color: '#002C6D',
                           borderRadius: '10px'
                         }}
                       >

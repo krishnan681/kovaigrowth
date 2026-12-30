@@ -38,7 +38,7 @@ import {
   resolveAccountSegment
 } from '../../../utils/onboardingConfig';
 import { normalizeIndianPhoneE164 } from '../../../utils/validationHelper';
-import { BrandMark } from '../../components/common/BrandMark';
+import { BrandLogo } from '../../components/common/BrandMark';
 import './OnboardingPage.css';
 
 const Q1_ICONS = {
@@ -444,11 +444,8 @@ export function OnboardingPage() {
       >
         <aside className="onb-rail">
           <div>
-            <div className="d-flex align-items-center gap-2">
-              <BrandMark size={24} light />
-              <span className="fw-700" style={{ color: '#FFFFFF', fontSize: '1.08rem' }}>
-                Kovai<span style={{ color: 'var(--color-accent)' }}>Growth</span>
-              </span>
+            <div className="d-flex align-items-center">
+              <BrandLogo light size="sm" />
             </div>
 
             <div className="mt-4">

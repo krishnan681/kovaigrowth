@@ -1,11 +1,15 @@
 :root {
-  /* Core Brand Colors — Coimbatore Royal Blue & Warm Yellow Design System */
-  --color-primary: #0F4C81;
-  --color-primary-hover: #0B3D68;
-  --color-primary-dark: #0A2E4D;
-  --color-primary-darker: #071F36;
-  --color-primary-light: #EAF3FC;
-  --color-primary-tint: #EAF3FC;
+  /* Core Brand Colors — Client Brand Cobalt Blue + Subtle Brand Red Accent */
+  --color-primary: #004AAD;
+  --color-primary-hover: #003B8E;
+  --color-primary-dark: #002C6D;
+  --color-primary-darker: #001B46;
+  --color-primary-light: #EAF2FF;
+  --color-primary-tint: #EAF2FF;
+
+  --color-brand-red: #E31E24;
+  --color-brand-red-hover: #C8191E;
+  --color-brand-red-tint: #FEECEF;
 
   --color-accent: #FFC93C;
   --color-accent-hover: #F2B50F;
@@ -36,24 +40,24 @@
   --color-text-muted: #64748B;
   --color-text-inverse: #FFFFFF;
   --color-text-on-dark-muted: #D5E4F4;
-  --color-text-on-accent: #0A2E4D;
+  --color-text-on-accent: #002C6D;
 
   /* Hero & Scrim Gradients */
-  --hero-tint-start: #EAF3FC;
-  --hero-tint-end: #FEF8E7;
-  --overlay-scrim-top: rgba(10, 46, 77, 0.12);
-  --overlay-scrim-mid: rgba(10, 46, 77, 0.44);
-  --overlay-scrim-bottom: rgba(7, 31, 54, 0.9);
-  --glass-dark-bg: rgba(10, 46, 77, 0.9);
+  --hero-tint-start: #EAF2FF;
+  --hero-tint-end: #FFFDF7;
+  --overlay-scrim-top: rgba(0, 44, 109, 0.12);
+  --overlay-scrim-mid: rgba(0, 44, 109, 0.44);
+  --overlay-scrim-bottom: rgba(0, 27, 70, 0.9);
+  --glass-dark-bg: rgba(0, 44, 109, 0.92);
   --glass-light-bg: rgba(255, 255, 255, 0.96);
   --footer-divider: rgba(255, 255, 255, 0.16);
   --dark-surface-chip: rgba(255, 255, 255, 0.14);
   --dark-surface-chip-hover: rgba(255, 255, 255, 0.24);
-  --focus-ring-color: rgba(15, 76, 129, 0.22);
+  --focus-ring-color: rgba(0, 74, 173, 0.22);
 
   /* Category & Feature Accent Tokens */
-  --cat-emerald: #0F4C81;
-  --cat-emerald-bg: #EAF3FC;
+  --cat-emerald: #004AAD;
+  --cat-emerald-bg: #EAF2FF;
   --cat-amber: #B45309;
   --cat-amber-bg: #FEF8E7;
   --cat-blue: #1D4ED8;
@@ -80,7 +84,7 @@
   /* Map Visual Tokens */
   --map-road: #FFFFFF;
   --map-park: #D6E7F5;
-  --map-grid: rgba(15, 76, 129, 0.08);
+  --map-grid: rgba(0, 74, 173, 0.08);
 
   /* Semantic Status */
   --color-success: #15803D;
@@ -90,16 +94,16 @@
   --color-warning-bg: #FEF8E7;
   --color-danger: #DC2626;
   --color-danger-bg: #FEF2F2;
-  --color-info: #0F4C81;
-  --color-info-bg: #EAF3FC;
+  --color-info: #004AAD;
+  --color-info-bg: #EAF2FF;
 
   /* Typography */
   --font-heading: 'DM Sans', 'Poppins', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-body: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* Bootstrap 5 Theme Overrides */
-  --bs-primary: #0F4C81;
-  --bs-primary-rgb: 15, 76, 129;
+  --bs-primary: #004AAD;
+  --bs-primary-rgb: 0, 74, 173;
   --bs-success: #15803D;
   --bs-success-rgb: 21, 128, 61;
   --bs-secondary: #475569;
@@ -107,8 +111,8 @@
   --bs-body-color: var(--color-text-primary);
   --bs-body-bg: #F5F7FA;
   --bs-border-color: var(--color-border);
-  --bs-link-color: #0F4C81;
-  --bs-link-hover-color: #0A2E4D;
+  --bs-link-color: #004AAD;
+  --bs-link-hover-color: #002C6D;
   --bs-border-radius: 10px;
 
   /* Spacing Scale */
@@ -132,10 +136,10 @@
   --radius-pill: 999px;
 
   /* Crisp Blue-Tinted Shadows */
-  --shadow-xs: 0 1px 4px rgba(15, 76, 129, 0.06);
-  --shadow-sm: 0 6px 16px rgba(15, 76, 129, 0.08);
-  --shadow-md: 0 12px 28px rgba(15, 76, 129, 0.12);
-  --shadow-lg: 0 20px 44px rgba(15, 76, 129, 0.16);
+  --shadow-xs: 0 1px 4px rgba(0, 74, 173, 0.06);
+  --shadow-sm: 0 6px 16px rgba(0, 74, 173, 0.08);
+  --shadow-md: 0 12px 28px rgba(0, 74, 173, 0.12);
+  --shadow-lg: 0 20px 44px rgba(0, 74, 173, 0.16);
 
   /* Layout */
   --container-max: 1220px;

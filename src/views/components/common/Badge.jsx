@@ -7,9 +7,9 @@ export function PaidPlanBadge({ paymentPlan }) {
   if (!plan || paymentPlan === 'free') return null;
 
   const palette = {
-    platinum: { bg: '#E0E7FF', color: '#312E81', border: 'rgba(67, 56, 202, 0.4)' },
-    gold: { bg: '#FDE68A', color: '#78350F', border: 'rgba(180, 83, 9, 0.4)' },
-    silver: { bg: '#E2E8F0', color: '#334155', border: 'rgba(71, 85, 105, 0.4)' }
+    platinum: { bg: '#DBEAFE', color: '#1E3A8A', border: 'rgba(29, 78, 216, 0.45)' },
+    gold: { bg: '#FDE68A', color: '#78350F', border: 'rgba(180, 83, 9, 0.45)' },
+    silver: { bg: '#CBD5E1', color: '#1E293B', border: 'rgba(71, 85, 105, 0.45)' }
   };
   const style = palette[paymentPlan] || palette.silver;
 
@@ -37,10 +37,10 @@ export function AILeadBadge({ priority, score }) {
       className="badge"
       title={`AI Lead Priority Score: ${score}/100`}
       style={{
-        backgroundColor: isHigh ? '#EAF3FC' : isMedium ? '#FEF8E7' : '#ECF1F7',
-        color: isHigh ? '#0F4C81' : isMedium ? '#B45309' : '#475569',
+        backgroundColor: isHigh ? '#EAF2FF' : isMedium ? '#FEF8E7' : '#ECF1F7',
+        color: isHigh ? '#004AAD' : isMedium ? '#B45309' : '#475569',
         border: `1px solid ${
-          isHigh ? 'rgba(15, 76, 129, 0.3)' : isMedium ? 'rgba(180, 83, 9, 0.3)' : '#CBD5E1'
+          isHigh ? 'rgba(0, 74, 173, 0.3)' : isMedium ? 'rgba(180, 83, 9, 0.3)' : '#CBD5E1'
         }`
       }}
     >
@@ -65,9 +65,9 @@ export function TrustedBadge({ size = 'sm' }) {
       className="badge"
       title="Trusted Directory Listing"
       style={{
-        backgroundColor: '#EAF3FC',
-        color: '#0A2E4D',
-        border: '1px solid rgba(15, 76, 129, 0.25)'
+        backgroundColor: '#EAF2FF',
+        color: '#002C6D',
+        border: '1px solid rgba(0, 74, 173, 0.25)'
       }}
     >
       <ShieldCheck size={size === 'sm' ? 13 : 15} aria-hidden="true" />

@@ -289,7 +289,21 @@ export function HomePage() {
             </div>
 
             <div className="col-12 col-lg-5" data-aos="fade-left">
-              <div className="hero-market-panel" aria-label="Switch between B2B and B2C directory">
+              <div className="hero-right-stack">
+                <div className="hero-newyear-wish">
+                  <div className="hero-newyear-display">
+                    <span className="hero-newyear-words">Happy New Year</span>{' '}
+                    <span className="hero-newyear-year">2027!</span>
+                  </div>
+                  <div className="hero-newyear-tamil" lang="ta">
+                    இனிய புத்தாண்டு 2027 நல்வாழ்த்துக்கள்
+                  </div>
+                  <p className="hero-newyear-text mb-0">
+                    Wishing every Coimbatore business owner and shopper a joyful, prosperous year ahead.
+                  </p>
+                </div>
+
+                <div className="hero-market-panel" aria-label="Switch between B2B and B2C directory">
                 <div className="hero-market-tabs" role="tablist" aria-label="B2B and B2C market selector">
                   <button
                     type="button"
@@ -384,6 +398,7 @@ export function HomePage() {
                     );
                   })()}
                 </div>
+              </div>
               </div>
             </div>
           </div>

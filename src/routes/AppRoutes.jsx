@@ -47,6 +47,9 @@ const ContactPage = lazy(() =>
 const PrivacyPolicyPage = lazy(() =>
   import('../views/pages/PrivacyPolicy/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage }))
 );
+const CookiePolicyPage = lazy(() =>
+  import('../views/pages/CookiePolicy/CookiePolicyPage').then((m) => ({ default: m.CookiePolicyPage }))
+);
 const TermsConditionsPage = lazy(() =>
   import('../views/pages/TermsConditions/TermsConditionsPage').then((m) => ({ default: m.TermsConditionsPage }))
 );
@@ -81,6 +84,7 @@ export function AppRoutes() {
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/cookie-policy" element={<CookiePolicyPage />} />
         <Route path="/terms-and-conditions" element={<TermsConditionsPage />} />
         <Route
           path="*"

@@ -60,7 +60,8 @@ export function PrivacyPolicyPage() {
                 <section id="cookies" className="pt-3 border-top">
                   <h2 style={{ fontSize: '1.2rem' }}>Cookies, Session Storage, and Analytics</h2>
                   <p className="text-sm mb-0" style={{ lineHeight: 1.72 }}>
-                    KovaiGrowth does not run third-party advertising pixels, behavioral tracking cookies, or external analytics scripts. Browser storage is used only for essential authentication session management when you sign in via Google OAuth through Supabase Auth.
+                    Browser storage is used for strictly necessary authentication session management via Supabase Auth and to store your cookie preference choices. You can Accept All Cookies, Reject All optional analytics/partner cookies, or customize categories anytime through Cookie Settings in the footer or our{' '}
+                    <Link to="/cookie-policy">Cookie Policy</Link>.
                   </p>
                 </section>
 
@@ -84,7 +85,9 @@ export function PrivacyPolicyPage() {
                     You have the right to review, correct, update, or request deletion of your personal data at any time. Signed-in users can update their name, contact number, and city directly in their{' '}
                     <Link to="/dashboard">Account Dashboard</Link>, business owners can update listings in the{' '}
                     <Link to="/business-dashboard">Business Dashboard</Link>, and anyone can submit an access or deletion request through our{' '}
-                    <Link to="/contact">Contact Support</Link> page.
+                    <Link to="/contact">Contact Support</Link> page, by calling{' '}
+                    <a href="tel:+919688055274">9688055274</a> / <a href="tel:+919994792502">9994792502</a>, or writing to{' '}
+                    195A Siva Sakthi Nagar, Ganapathy, Coimbatore 641006.
                   </p>
                 </section>
 

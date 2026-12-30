@@ -54,17 +54,17 @@ export function TermsConditionsPage() {
                 </section>
 
                 <section id="promoted" className="pt-3 border-top">
-                  <h2 style={{ fontSize: '1.2rem' }}>Featured Tiers and Ranking</h2>
+                  <h2 style={{ fontSize: '1.2rem' }}>Listing Tiers and Ranking</h2>
                   <p className="text-sm mb-0" style={{ lineHeight: 1.72 }}>
-                    Featured tiers (Silver, Gold, and Platinum) and verified badges are managed by authorized KovaiGrowth administrators with explicit expiry dates. Once an active tier passes its expiry date, standard directory ordering resumes automatically.
+                    Listing visibility tiers (ranked in order: Gold, Platinum, Silver, and Standard) and verified badges are managed by authorized KovaiGrowth administrators with explicit expiry dates. Gold, Platinum, and Silver tiers unlock expanded photo galleries, product catalogs, branch maps, and clickable website links as defined per tier. Once an active tier passes its expiry date, standard visibility and directory ordering resume automatically without deleting saved profile data.
                   </p>
                 </section>
 
                 <section id="enquiries" className="pt-3 border-top">
                   <h2 style={{ fontSize: '1.2rem' }}>Privacy and Enquiries</h2>
                   <p className="text-sm mb-0" style={{ lineHeight: 1.72 }}>
-                    Enquiries submitted through business profiles must be legitimate commercial or service requests. Personal data handling and deletion rights are governed by our{' '}
-                    <Link to="/privacy-policy">Privacy Policy</Link>.
+                    Enquiries submitted through business profiles must be legitimate commercial or service requests. Personal data and essential session storage are governed by our{' '}
+                    <Link to="/privacy-policy">Privacy Policy</Link> and <Link to="/cookie-policy">Cookie Policy</Link>.
                   </p>
                 </section>
               </article>

@@ -77,6 +77,7 @@ export const searchService = {
   } = {}) {
     const requestedPage = Math.max(1, Number(page) || 1);
     const safePageSize = Math.max(1, Math.min(100, Number(pageSize) || 6));
+    const effectiveSortBy = sortBy === 'rating_desc' || !sortBy ? 'relevance' : sortBy;
     const normalizedMode = searchMode === 'keyword' ? 'keyword' : 'firm';
     const normalizedTrade = normalizeTradeSegment(tradeSegment);
     const rawQuery = String(query || '').trim();
@@ -104,7 +105,7 @@ export const searchService = {
         const rpcContext = {
           page: targetPage,
           pageSize: overridePageSize,
-          sortBy,
+          sortBy: effectiveSortBy,
           searchMode: normalizedMode,
           tradeSegment: normalizedTrade || 'all',
           verifiedOnly: Boolean(verifiedOnly),
@@ -128,9 +129,9 @@ export const searchService = {
           p_verified_only: Boolean(verifiedOnly || aiIntent.wantsCertified),
           p_trusted_only: Boolean(trustedOnly),
           p_product_query: productServiceQuery.trim(),
-          p_min_rating: Number(minRating) || 0,
+          p_min_rating: 0,
           p_open_now_only: Boolean(openNowOnly),
-          p_sort_by: sortBy || 'relevance',
+          p_sort_by: effectiveSortBy,
           p_shuffle_seed: String(shuffleSeed || 1),
           p_page: targetPage,
           p_page_size: overridePageSize,
@@ -155,9 +156,9 @@ export const searchService = {
             p_verified_only: Boolean(verifiedOnly || aiIntent.wantsCertified),
             p_trusted_only: Boolean(trustedOnly),
             p_product_query: productServiceQuery.trim(),
-            p_min_rating: Number(minRating) || 0,
+            p_min_rating: 0,
             p_open_now_only: Boolean(openNowOnly),
-            p_sort_by: sortBy || 'relevance',
+            p_sort_by: effectiveSortBy,
             p_shuffle_seed: String(shuffleSeed || 1),
             p_page: usedTradeFallback ? 1 : targetPage,
             p_page_size: usedTradeFallback ? 100 : overridePageSize,
@@ -168,7 +169,7 @@ export const searchService = {
           error = rpc20.error;
         }
 
-        // Graceful fallback if 002_keyword_positions_and_dual_search.sql is pending in Supabase
+        // Graceful fallback if 20-param signature is missing in Supabase
         if (error && isMissingRpcError(error)) {
           logSupabaseError(
             'rpc:search_companies_v2 (20-param signature missing; falling back to 18-param RPC — run supabase/COMPLETE_SINGLE_FIX.sql)',
@@ -190,9 +191,9 @@ export const searchService = {
             p_verified_only: Boolean(verifiedOnly || aiIntent.wantsCertified),
             p_trusted_only: Boolean(trustedOnly),
             p_product_query: productServiceQuery.trim(),
-            p_min_rating: Number(minRating) || 0,
+            p_min_rating: 0,
             p_open_now_only: Boolean(openNowOnly),
-            p_sort_by: sortBy || 'relevance',
+            p_sort_by: effectiveSortBy,
             p_shuffle_seed: String(shuffleSeed || 1),
             p_page: usedTradeFallback ? 1 : targetPage,
             p_page_size: usedTradeFallback ? 100 : overridePageSize
@@ -222,8 +223,8 @@ export const searchService = {
             p_category_id: effectiveCategoryId || subcategoryId || null,
             p_business_type: businessType || null,
             p_verified_only: Boolean(verifiedOnly || aiIntent.wantsCertified),
-            p_min_rating: Number(minRating) || 0,
-            p_sort_by: sortBy || 'relevance',
+            p_min_rating: 0,
+            p_sort_by: effectiveSortBy,
             p_shuffle_seed: String(shuffleSeed || 1),
             p_page: usedTradeFallback ? 1 : targetPage,
             p_page_size: usedTradeFallback ? 100 : overridePageSize
@@ -522,10 +523,6 @@ export const searchService = {
         if (!hasProd) continue;
       }
 
-      if (minRating > 0 && (company.rating === null || company.rating < minRating)) {
-        continue;
-      }
-
       if (openNowOnly && !getBusinessOpenStatus(company.timings).isOpen) {
         continue;
       }
@@ -546,13 +543,11 @@ export const searchService = {
     }
 
     const sorted = [...filtered].sort((a, b) => {
-      switch (sortBy) {
+      switch (effectiveSortBy) {
         case 'recent':
           return new Date(b.createdAt) - new Date(a.createdAt);
         case 'name_asc':
           return a.name.localeCompare(b.name);
-        case 'rating_desc':
-          return (b.rating || 0) - (a.rating || 0);
         case 'relevance':
         default: {
           // 1. Active Positions 1..5 keyword placements rank strictly above normal listings
@@ -605,15 +600,13 @@ export const searchService = {
             (a._aiMatch?.keywordTierWeight || 0) * 20 +
             (a._aiMatch?.score || 0) * 0.5 +
             (a.isFeatured ? 10 : 0) +
-            (a.isVerified ? 5 : 0) +
-            (a.rating || 0);
+            (a.isVerified ? 5 : 0);
           const freeScoreB =
             (b.isSessionEntry ? 60 : 0) +
             (b._aiMatch?.keywordTierWeight || 0) * 20 +
             (b._aiMatch?.score || 0) * 0.5 +
             (b.isFeatured ? 10 : 0) +
-            (b.isVerified ? 5 : 0) +
-            (b.rating || 0);
+            (b.isVerified ? 5 : 0);
           return freeScoreB - freeScoreA;
         }
       }

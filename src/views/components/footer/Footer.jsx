@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { MapPin, Phone } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { USER_ROLES } from '../../../utils/constants';
-import { BrandMark } from '../common/BrandMark';
+import { BrandLogo } from '../common/BrandMark';
+import { openCookieSettingsModal } from '../common/CookieConsentBanner';
 import './Footer.css';
 
 export function Footer() {
@@ -18,11 +19,8 @@ export function Footer() {
         <div className="container">
           <div className="row g-4 g-lg-5">
             <div className="col-12 col-md-6 col-lg-3">
-              <Link to="/" className="d-inline-flex align-items-center gap-2 mb-3 text-decoration-none">
-                <BrandMark size={24} light />
-                <span className="brand-name" style={{ fontSize: '1.25rem', color: '#FFFFFF' }}>
-                  Kovai<span style={{ color: 'var(--color-accent)' }}>Growth</span>
-                </span>
+              <Link to="/" className="d-inline-flex align-items-center mb-3 text-decoration-none" aria-label="Ko-Y Growth Home">
+                <BrandLogo light size="sm" />
               </Link>
               <div className="footer-tagline mb-2">Connecting Businesses, Creating Opportunities, Growing Together!</div>
               <p className="footer-desc mb-3">
@@ -91,8 +89,25 @@ export function Footer() {
         <div>
           &copy; {new Date().getFullYear()} KovaiGrowth Coimbatore Directory. All rights reserved.
         </div>
-        <div className="d-flex gap-3">
+        <div className="d-flex flex-wrap gap-3">
           <Link to="/privacy-policy">Privacy Policy</Link>
+          <span>|</span>
+          <Link to="/cookie-policy">Cookie Policy</Link>
+          <span>|</span>
+          <button
+            type="button"
+            onClick={openCookieSettingsModal}
+            style={{
+              background: 'none',
+              border: 0,
+              padding: 0,
+              color: 'inherit',
+              font: 'inherit',
+              cursor: 'pointer'
+            }}
+          >
+            Cookie Settings
+          </button>
           <span>|</span>
           <Link to="/terms-and-conditions">Terms &amp; Conditions</Link>
         </div>

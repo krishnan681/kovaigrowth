@@ -1,14 +1,7 @@
 import React, { useState } from 'react';
-import { Building2, ChevronDown, ChevronUp, Filter, Layers, RotateCcw, Star } from 'lucide-react';
+import { Building2, ChevronDown, ChevronUp, Filter, Layers, RotateCcw } from 'lucide-react';
 import { BUSINESS_TYPES, TRADE_SEGMENTS } from '../../../utils/constants';
 import './FilterSidebar.css';
-
-const RATING_OPTIONS = [
-  { value: 0, label: 'Any Rating' },
-  { value: 4.5, label: '4.5 & above' },
-  { value: 4, label: '4.0 & above' },
-  { value: 3.5, label: '3.5 & above' }
-];
 
 export function FilterSidebar({
   filters,
@@ -145,37 +138,6 @@ export function FilterSidebar({
             </select>
           </div>
         )}
-      </div>
-
-      {/* Rating Radios with Gold Stars */}
-      <div className="filter-group">
-        <div className="filter-group-title d-flex align-items-center gap-1">
-          <Star size={13} fill="currentColor" style={{ color: 'var(--color-accent-hover)' }} aria-hidden="true" />
-          <span>Rating</span>
-        </div>
-        <div className="d-flex flex-column gap-2">
-          {RATING_OPTIONS.map((opt) => {
-            const radioId = `${idPrefix}-rate-${opt.value}`;
-            return (
-              <div className="form-check mb-0" key={opt.value}>
-                <input
-                  className="form-check-input"
-                  type="radio"
-                  name={`${idPrefix}-rating`}
-                  id={radioId}
-                  checked={Number(filters.minRating || 0) === opt.value}
-                  onChange={() => onFilterChange({ minRating: opt.value })}
-                />
-                <label className="form-check-label small d-inline-flex align-items-center gap-1" htmlFor={radioId}>
-                  {opt.value > 0 && (
-                    <Star size={12} fill="currentColor" style={{ color: 'var(--color-accent-hover)' }} aria-hidden="true" />
-                  )}
-                  <span>{opt.label}</span>
-                </label>
-              </div>
-            );
-          })}
-        </div>
       </div>
 
       {/* Business Type & Product Filter */}

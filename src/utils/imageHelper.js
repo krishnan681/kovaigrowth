@@ -78,10 +78,10 @@ export function processImageUploadFile(file, options = {}) {
 }
 
 const PALETTES = [
-  { bg: '#0F4C81', fg: '#FFFFFF', accent: '#FFC93C' },
-  { bg: '#0B3D68', fg: '#FFFFFF', accent: '#FFC93C' },
+  { bg: '#004AAD', fg: '#FFFFFF', accent: '#E31E24' },
+  { bg: '#003B8E', fg: '#FFFFFF', accent: '#FFC93C' },
   { bg: '#1D4ED8', fg: '#FFFFFF', accent: '#FDE047' },
-  { bg: '#0A2E4D', fg: '#FFFFFF', accent: '#FFC93C' },
+  { bg: '#002C6D', fg: '#FFFFFF', accent: '#E31E24' },
   { bg: '#1E40AF', fg: '#FFFFFF', accent: '#FACC15' },
   { bg: '#155E75', fg: '#FFFFFF', accent: '#FFC93C' }
 ];
@@ -122,9 +122,9 @@ export function createBannerSvg(title = 'KovaiGrowth', subtitle = '', seed = '')
     <svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
       <defs>
         <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#082947"/>
+          <stop offset="0%" stop-color="#002255"/>
           <stop offset="60%" stop-color="${pal.bg}"/>
-          <stop offset="100%" stop-color="#165B99"/>
+          <stop offset="100%" stop-color="#0B63CE"/>
         </linearGradient>
       </defs>
       <rect width="800" height="450" fill="url(#bgGrad)"/>
@@ -170,13 +170,13 @@ export function createCertificateSvg(certName = 'ISO 9001:2015', issuer = 'Certi
   return encodeSvg(`
     <svg xmlns="http://www.w3.org/2000/svg" width="560" height="380" viewBox="0 0 560 380">
       <rect width="560" height="380" fill="#FFFFFF"/>
-      <rect x="16" y="16" width="528" height="348" rx="8" fill="none" stroke="#0F4C81" stroke-width="4"/>
+      <rect x="16" y="16" width="528" height="348" rx="8" fill="none" stroke="#004AAD" stroke-width="4"/>
       <rect x="26" y="26" width="508" height="328" rx="4" fill="none" stroke="#FFC93C" stroke-width="2"/>
-      <text x="280" y="76" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F4C81" letter-spacing="2">CERTIFICATE OF COMPLIANCE</text>
+      <text x="280" y="76" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="14" font-weight="700" fill="#004AAD" letter-spacing="2">CERTIFICATE OF COMPLIANCE</text>
       <line x1="120" y1="94" x2="440" y2="94" stroke="#E2E8F0" stroke-width="2"/>
       <text x="280" y="156" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="24" font-weight="700" fill="#0F172A">${safeCert}</text>
       <text x="280" y="198" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="15" fill="#475569">Issued by: ${safeIssuer}</text>
-      <text x="280" y="236" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#0F4C81">Certificate No: ${safeNum}</text>
+      <text x="280" y="236" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#004AAD">Certificate No: ${safeNum}</text>
       <circle cx="465" cy="285" r="34" fill="#FFC93C" fill-opacity="0.3" stroke="#E8B122" stroke-width="2"/>
       <text x="465" y="290" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="11" font-weight="700" fill="#6B4A05">VERIFIED</text>
       <line x1="76" y1="298" x2="230" y2="298" stroke="#94A3B8" stroke-width="1.5"/>

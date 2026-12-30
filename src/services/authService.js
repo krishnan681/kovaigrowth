@@ -318,7 +318,7 @@ async function hydrateSupabaseSession(authUser, { silentLoading = false } = {}) 
 
       if (profileErr) {
         logSupabaseError('table:profiles', profileErr, { op: 'hydrateSupabaseSession' });
-        authError = `Unable to load your profile (${profileErr.message}). Ensure supabase/005_onboarding_and_mobile_auth.sql is executed.`;
+        authError = `Unable to load your profile (${profileErr.message}). Ensure supabase/COMPLETE_SINGLE_FIX.sql is executed.`;
         liveUser = null;
         liveFavourites = [];
         return null;
@@ -326,7 +326,7 @@ async function hydrateSupabaseSession(authUser, { silentLoading = false } = {}) 
 
       if (!profile) {
         authError =
-          'Profile row missing in public.profiles. Run supabase/005_onboarding_and_mobile_auth.sql in Supabase SQL Editor and refresh.';
+          'Profile row missing in public.profiles. Run supabase/COMPLETE_SINGLE_FIX.sql in Supabase SQL Editor and refresh.';
         liveUser = null;
         liveFavourites = [];
         return null;

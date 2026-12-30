@@ -356,6 +356,21 @@ function isMissingRelationError(error) {
   return code === '42P01' || code === 'PGRST205' || msg.includes('could not find the table');
 }
 
+function getActiveTierWeight(company, todayIso = '') {
+  if (!company?.paymentPlan || company.paymentPlan === 'free') return 0;
+  const today =
+    todayIso ||
+    (() => {
+      try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      } catch {
+        return new Date().toISOString().slice(0, 10);
+      }
+    })();
+  if (company.paidUntil && String(company.paidUntil).slice(0, 10) < today) return 0;
+  return PAYMENT_PLANS[String(company.paymentPlan).toLowerCase()]?.weight || 0;
+}
+
 export const companyService = {
   async getAllCompanies({ includeUnapproved = false } = {}) {
     if (isSupabaseConfigured() && supabase) {
@@ -391,9 +406,12 @@ export const companyService = {
             .eq('status', LISTING_STATUSES.APPROVED)
             .eq('is_featured', true)
             .order('created_at', { ascending: false })
-            .limit(limit);
+            .limit(Math.max(limit * 4, 24));
           if (tblErr) throw buildSupabaseError('table:companies', tblErr, { op: 'getFeaturedCompaniesFallback' });
-          return (rows || []).map((row) => mapSupabaseCompany({ ...row, phone: '' }));
+          return (rows || [])
+            .map((row) => mapSupabaseCompany({ ...row, phone: '' }))
+            .sort((a, b) => getActiveTierWeight(b) - getActiveTierWeight(a) || new Date(b.createdAt) - new Date(a.createdAt))
+            .slice(0, limit);
         }
         throw buildSupabaseError('rpc:get_public_companies_feed', error, { limit, featuredOnly: true });
       }
@@ -402,15 +420,9 @@ export const companyService = {
 
     await simulateDelay(100);
     const all = mockDataService.hydrateAllCompanies();
-    const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-    const tierWeight = (c) => {
-      if (!c.paymentPlan || c.paymentPlan === 'free') return 0;
-      if (c.paidUntil && String(c.paidUntil).slice(0, 10) < todayIst) return 0;
-      return PAYMENT_PLANS[c.paymentPlan]?.weight || 0;
-    };
     return all
       .filter((c) => c.status === LISTING_STATUSES.APPROVED && c.isFeatured)
-      .sort((a, b) => tierWeight(b) - tierWeight(a) || new Date(b.createdAt) - new Date(a.createdAt))
+      .sort((a, b) => getActiveTierWeight(b) - getActiveTierWeight(a) || new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, limit);
   },
 
@@ -428,9 +440,12 @@ export const companyService = {
             .select(SUPABASE_PUBLIC_COMPANY_FALLBACK_SELECT)
             .eq('status', LISTING_STATUSES.APPROVED)
             .order('created_at', { ascending: false })
-            .limit(limit);
+            .limit(Math.max(limit * 4, 24));
           if (tblErr) throw buildSupabaseError('table:companies', tblErr, { op: 'getRecentCompaniesFallback' });
-          return (rows || []).map((row) => mapSupabaseCompany({ ...row, phone: '' }));
+          return (rows || [])
+            .map((row) => mapSupabaseCompany({ ...row, phone: '' }))
+            .sort((a, b) => getActiveTierWeight(b) - getActiveTierWeight(a) || new Date(b.createdAt) - new Date(a.createdAt))
+            .slice(0, limit);
         }
         throw buildSupabaseError('rpc:get_public_companies_feed', error, { limit, featuredOnly: false });
       }
@@ -441,7 +456,7 @@ export const companyService = {
     const all = mockDataService.hydrateAllCompanies();
     return all
       .filter((c) => c.status === LISTING_STATUSES.APPROVED)
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .sort((a, b) => getActiveTierWeight(b) - getActiveTierWeight(a) || new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, limit);
   },
 
@@ -586,9 +601,12 @@ export const companyService = {
             .eq('status', LISTING_STATUSES.APPROVED)
             .neq('id', company.id)
             .order('created_at', { ascending: false })
-            .limit(limit);
+            .limit(Math.max(limit * 4, 15));
           if (tblErr) throw buildSupabaseError('table:companies', tblErr, { op: 'getSimilarCompaniesFallback' });
-          return (rows || []).map((row) => mapSupabaseCompany({ ...row, phone: '' }));
+          return (rows || [])
+            .map((row) => mapSupabaseCompany({ ...row, phone: '' }))
+            .sort((a, b) => getActiveTierWeight(b) - getActiveTierWeight(a) || new Date(b.createdAt) - new Date(a.createdAt))
+            .slice(0, limit);
         }
         throw buildSupabaseError('rpc:get_public_similar_companies', error, { limit });
       }
@@ -605,6 +623,7 @@ export const companyService = {
           c.status === LISTING_STATUSES.APPROVED &&
           c.categoryIds.some((catId) => company.categoryIds.includes(catId))
       )
+      .sort((a, b) => getActiveTierWeight(b) - getActiveTierWeight(a) || new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, limit);
   },
 
@@ -1655,7 +1674,7 @@ export const companyService = {
         throw buildSupabaseError('rpc:get_staging_csv_page', error, { op: 'getStagingCsvPage' });
       }
 
-      // Fallback before 004_staging_and_click_analytics.sql runs: query staging_companies_csv directly via Admin RLS
+      // Fallback before COMPLETE_SINGLE_FIX.sql staging RPC runs: query staging_companies_csv directly via Admin RLS
       const from = (safePage - 1) * safeSize;
       const to = from + safeSize - 1;
       let builder = supabase
@@ -2420,7 +2439,25 @@ export const companyService = {
 
   async moderateCompany(
     companyId,
-    { name, businessType, shortProfile, status, isVerified, isTrusted, isFeatured, rejectionReason, correctionsRequested, correctionNotes, paymentPlan, paidUntil, action }
+    {
+      name,
+      businessType,
+      shortProfile,
+      logoUrl,
+      coverUrl,
+      galleryImages,
+      officeImages,
+      status,
+      isVerified,
+      isTrusted,
+      isFeatured,
+      rejectionReason,
+      correctionsRequested,
+      correctionNotes,
+      paymentPlan,
+      paidUntil,
+      action
+    }
   ) {
     if (isSupabaseConfigured() && supabase) {
       const modActions = ['approve', 'reject', 'suspend', 'request_corrections'];
@@ -2445,6 +2482,18 @@ export const companyService = {
       if (name !== undefined) patch.name = name;
       if (businessType !== undefined) patch.business_type = businessType;
       if (shortProfile !== undefined) patch.short_profile = shortProfile;
+      if (logoUrl !== undefined) {
+        patch.logo_url = await uploadMediaIfDataUrl(logoUrl, 'logos', companyId);
+      }
+      if (coverUrl !== undefined) {
+        patch.cover_url = await uploadMediaIfDataUrl(coverUrl, 'covers', companyId);
+      }
+      if (Array.isArray(galleryImages)) {
+        patch.gallery_images = await uploadMediaArray(galleryImages, 'gallery', companyId);
+      }
+      if (Array.isArray(officeImages)) {
+        patch.office_images = await uploadMediaArray(officeImages, 'office', companyId);
+      }
       if (typeof isTrusted === 'boolean') patch.is_trusted = isTrusted;
       if (typeof isFeatured === 'boolean') patch.is_featured = isFeatured;
       if (typeof paymentPlan === 'string') {
@@ -2502,6 +2551,10 @@ export const companyService = {
     if (name !== undefined) target.name = name;
     if (businessType !== undefined) target.businessType = businessType;
     if (shortProfile !== undefined) target.shortProfile = shortProfile;
+    if (logoUrl !== undefined) target.logoUrl = logoUrl || '';
+    if (coverUrl !== undefined) target.coverUrl = coverUrl || '';
+    if (Array.isArray(galleryImages)) target.galleryImages = [...galleryImages];
+    if (Array.isArray(officeImages)) target.officeImages = [...officeImages];
     if (status) target.status = status;
     if (typeof isVerified === 'boolean') {
       target.isVerified = isVerified;
@@ -3049,9 +3102,9 @@ export const companyService = {
         ? await supabase.from('keyword_placements').update(fullRow).eq('id', placement.id)
         : await supabase.from('keyword_placements').insert(fullRow);
 
-      // Fallback if migration 002_keyword_positions_and_dual_search.sql has not been applied yet
+      // Fallback if keyword position columns from COMPLETE_SINGLE_FIX.sql have not been applied yet
       if (error && (error.code === '42703' || error.code === 'PGRST204')) {
-        logSupabaseError('table:keyword_placements (run 002_keyword_positions_and_dual_search.sql for position_slot/tier)', error, {
+        logSupabaseError('table:keyword_placements (run supabase/COMPLETE_SINGLE_FIX.sql for position_slot/tier)', error, {
           op: 'saveKeywordPlacement'
         });
         const legacyRow = {
@@ -3128,7 +3181,7 @@ export const companyService = {
           count: ids.length
         });
       }
-      // Fallback when 008 RPC has not been executed yet
+      // Fallback when bulk_approve_companies RPC from COMPLETE_SINGLE_FIX.sql has not been executed yet
       let count = 0;
       for (const id of ids) {
         await this.moderateCompany(id, {
@@ -3180,7 +3233,7 @@ export const companyService = {
         });
       }
 
-      // Graceful chunked fallback when 007_bulk_approve_all_pending.sql is not run yet
+      // Graceful chunked fallback when bulk_approve_all_pending RPC from COMPLETE_SINGLE_FIX.sql is not run yet
       let approvedTotal = 0;
       const CHUNK = 150;
       while (approvedTotal < safeMax) {
@@ -3404,7 +3457,7 @@ export const companyService = {
         throw buildSupabaseError('rpc:get_admin_click_analytics', error, { op: 'getAdminClickAnalytics' });
       }
 
-      // Fallback when 004_staging_and_click_analytics.sql has not been applied yet
+      // Fallback when get_admin_click_analytics RPC from COMPLETE_SINGLE_FIX.sql has not been applied yet
       const [callRes, waRes, evRes] = await Promise.all([
         supabase.from('company_click_events').select('id', { count: 'exact', head: true }).eq('channel', 'call'),
         supabase.from('company_click_events').select('id', { count: 'exact', head: true }).eq('channel', 'whatsapp'),

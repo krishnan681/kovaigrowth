@@ -1,0 +1,238 @@
+.ny-countdown-bar {
+  background: linear-gradient(90deg, #001B46 0%, #00357A 50%, #001B46 100%);
+  border-bottom: 2px solid var(--color-accent);
+  color: #FFFFFF;
+  padding: 0.52rem 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.ny-countdown-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 1.5rem;
+  flex-wrap: wrap;
+}
+
+.ny-countdown-headline {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.ny-countdown-icon-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background-color: rgba(255, 201, 60, 0.16);
+  border: 1px solid rgba(255, 201, 60, 0.45);
+  color: var(--color-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  animation: nyBadgeFloat 2.8s ease-in-out infinite;
+}
+
+.ny-countdown-copy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+  min-width: 0;
+}
+
+.ny-countdown-copy strong {
+  font-family: var(--font-heading);
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--color-accent);
+  letter-spacing: -0.01em;
+}
+
+.ny-countdown-caption {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.ny-countdown-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.ny-timer-grid {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.ny-timer-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0.22rem 0.42rem;
+  border-radius: 7px;
+  background-color: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.ny-timer-box-sec {
+  border-color: rgba(255, 201, 60, 0.52);
+  background-color: rgba(255, 201, 60, 0.14);
+}
+
+.ny-timer-num {
+  font-family: var(--font-heading);
+  font-size: 0.96rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+}
+
+.ny-timer-box-sec .ny-timer-num {
+  color: var(--color-accent);
+}
+
+.ny-timer-unit {
+  font-size: 0.62rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.1;
+}
+
+.ny-timer-sep {
+  font-weight: 800;
+  color: var(--color-accent);
+  font-size: 0.92rem;
+  line-height: 1;
+}
+
+.ny-welcome-badge {
+  background-color: rgba(255, 201, 60, 0.18);
+  border: 1px solid rgba(255, 201, 60, 0.55);
+  color: var(--color-accent);
+  border-radius: 999px;
+  padding: 0.28rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.ny-celebrate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0.32rem 0.85rem;
+  border-radius: 999px;
+  background-color: var(--color-accent);
+  color: #002C6D;
+  border: 1px solid var(--color-accent);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.ny-celebrate-btn:hover {
+  background-color: var(--color-accent-hover);
+  transform: translateY(-1px);
+}
+
+.ny-dismiss-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms ease;
+}
+
+.ny-dismiss-btn:hover {
+  background-color: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+@keyframes nyBadgeFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@media (max-width: 991.98px) {
+  .ny-countdown-caption {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .ny-countdown-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+  }
+
+  .ny-countdown-controls {
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .ny-timer-box {
+    min-width: 39px;
+    padding: 0.18rem 0.32rem;
+  }
+
+  .ny-timer-num {
+    font-size: 0.86rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .ny-countdown-controls {
+    gap: 0.35rem;
+    justify-content: center;
+  }
+
+  .ny-timer-box {
+    min-width: 34px;
+    padding: 0.16rem 0.24rem;
+  }
+
+  .ny-timer-num {
+    font-size: 0.78rem;
+  }
+
+  .ny-timer-unit {
+    font-size: 0.56rem;
+  }
+
+  .ny-celebrate-btn {
+    min-height: 30px;
+    padding: 0.24rem 0.62rem;
+    font-size: 0.68rem;
+  }
+
+  .ny-dismiss-btn {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-countdown-icon-box {
+    animation: none;
+  }
+}

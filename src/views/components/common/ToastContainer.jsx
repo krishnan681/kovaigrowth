@@ -10,7 +10,7 @@ export function ToastContainer() {
   const iconFor = (type) => {
     if (type === 'success') return <CheckCircle2 size={18} color="#15803D" />;
     if (type === 'error') return <AlertCircle size={18} color="#DC2626" />;
-    return <Info size={18} color="#0F4C81" />;
+    return <Info size={18} color="#004AAD" />;
   };
 
   return (

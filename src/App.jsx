@@ -9,6 +9,10 @@ import { Footer } from './views/components/footer/Footer';
 import { ToastContainer } from './views/components/common/ToastContainer';
 import { NetworkStatusBanner } from './views/components/common/NetworkStatusBanner';
 import { ErrorBoundary } from './views/components/common/ErrorBoundary';
+import { CookieConsentBanner } from './views/components/common/CookieConsentBanner';
+import { ConfettiCanvas } from './views/components/common/ConfettiCanvas';
+import { NewYearPreloader } from './views/components/common/NewYearPreloader';
+import { NewYearCountdownBanner } from './views/components/common/NewYearCountdownBanner';
 
 import { UserController } from './controllers/UserController';
 
@@ -52,6 +56,8 @@ function AppLayoutShell() {
 
   return (
     <div className="app-shell">
+      {!isBlankShellRoute && <NewYearPreloader />}
+      <ConfettiCanvas />
       {!isBlankShellRoute && (
         <>
           <a href="#main-content" className="skip-link">
@@ -59,6 +65,7 @@ function AppLayoutShell() {
           </a>
           <NetworkStatusBanner />
           <Header />
+          <NewYearCountdownBanner />
         </>
       )}
       <main id="main-content" className="app-main">
@@ -67,6 +74,7 @@ function AppLayoutShell() {
         </ErrorBoundary>
       </main>
       {!isBlankShellRoute && <Footer />}
+      {!isBlankShellRoute && <CookieConsentBanner />}
       <ToastContainer />
     </div>
   );

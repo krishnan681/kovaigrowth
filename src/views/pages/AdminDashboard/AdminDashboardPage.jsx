@@ -52,7 +52,9 @@ import {
   STAGING_CSV_COLUMNS,
   validateStagingCsv
 } from '../../../utils/csvImportHelper';
-import { formatDate } from '../../../utils/formatHelper';
+import { formatDate, truncateText } from '../../../utils/formatHelper';
+import { processImageUploadFile } from '../../../utils/imageHelper';
+import { isRealImageUrl } from '../../../utils/tierLimitsHelper';
 import { AuthGate } from '../../components/common/AuthGate';
 import {
   FeaturedBadge,
@@ -557,6 +559,34 @@ export function AdminDashboardPage() {
     );
   };
 
+  const handleAdminImageFile = async (e, onEncoded) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const processed = await processImageUploadFile(file);
+      onEncoded(processed.dataUrl);
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Unable to process image upload.' });
+    }
+  };
+
+  const handleAdminMultiImageFiles = async (e, onEncodedList) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    try {
+      const urls = [];
+      for (const file of files.slice(0, 12)) {
+        const processed = await processImageUploadFile(file);
+        urls.push(processed.dataUrl);
+      }
+      onEncodedList(urls);
+    } catch (err) {
+      showToast({ type: 'error', message: err?.message || 'Unable to process selected gallery photos.' });
+    }
+  };
+
   const handleSaveCompanyEdit = async (e) => {
     e.preventDefault();
     await runAdminAction(
@@ -565,6 +595,14 @@ export function AdminDashboardPage() {
           name: editCompanyModal.name,
           businessType: editCompanyModal.businessType,
           shortProfile: editCompanyModal.shortProfile,
+          logoUrl: editCompanyModal.logoUrl ?? '',
+          coverUrl: editCompanyModal.coverUrl ?? '',
+          galleryImages: Array.isArray(editCompanyModal.galleryImages)
+            ? editCompanyModal.galleryImages
+            : [],
+          officeImages: Array.isArray(editCompanyModal.officeImages)
+            ? editCompanyModal.officeImages
+            : [],
           status: editCompanyModal.status,
           paymentPlan: editCompanyModal.paymentPlan || 'free',
           paidUntil:
@@ -574,7 +612,7 @@ export function AdminDashboardPage() {
         });
         setEditCompanyModal(null);
       },
-      'Company record updated.'
+      'Company record & photos updated.'
     );
   };
 
@@ -837,11 +875,11 @@ export function AdminDashboardPage() {
                       : '';
                   const adminRowBg =
                     activeAdminTier === 'platinum'
-                      ? '#EEF2FF'
+                      ? '#DBEAFE'
                       : activeAdminTier === 'gold'
-                      ? '#FFFBEB'
+                      ? '#FEF3C7'
                       : activeAdminTier === 'silver'
-                      ? '#F1F5F9'
+                      ? '#E2E8F0'
                       : undefined;
                   return (
                     <tr key={comp.id} style={adminRowBg ? { backgroundColor: adminRowBg } : undefined}>
@@ -1465,6 +1503,7 @@ export function AdminDashboardPage() {
                     <thead>
                       <tr>
                         <th>Product / Service</th>
+                        <th>Description</th>
                         <th>Company</th>
                         <th>Type</th>
                         <th>Price Range</th>
@@ -1474,6 +1513,9 @@ export function AdminDashboardPage() {
                       {productsPageData.items.map((p) => (
                         <tr key={p.id}>
                           <td className="fw-600">{p.name}</td>
+                          <td className="text-xs text-muted" style={{ maxWidth: 320 }}>
+                            {p.description || '—'}
+                          </td>
                           <td><Link to={`/company/${p.companySlug}`}>{p.companyName}</Link></td>
                           <td><span className="badge badge-neutral">{p.type}</span></td>
                           <td>{p.priceRange || 'On Request'}</td>
@@ -2214,7 +2256,9 @@ export function AdminDashboardPage() {
                       {usersPageData.items.map((u) => (
                         <tr key={u.id}>
                           <td>
-                            <div className="fw-600">{u.fullName || 'Unnamed User'}</div>
+                            <div className="fw-600" title={u.fullName || 'Unnamed User'}>
+                              {u.fullName ? truncateText(u.fullName, 26) : 'Unnamed User'}
+                            </div>
                             {u.email && <div className="text-xs text-muted">{u.email}</div>}
                           </td>
                           <td>
@@ -2913,11 +2957,12 @@ export function AdminDashboardPage() {
         <Modal
           isOpen={Boolean(editCompanyModal)}
           onClose={() => setEditCompanyModal(null)}
-          title="Edit Business Record"
+          title="Edit Business Record & Upload Real Photos"
+          maxWidth={700}
         >
           {editCompanyModal && (
-            <form onSubmit={handleSaveCompanyEdit}>
-              <div className="form-group">
+            <form onSubmit={handleSaveCompanyEdit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div className="form-group mb-0">
                 <label className="form-label">Company Name</label>
                 <input
                   type="text"
@@ -2926,7 +2971,7 @@ export function AdminDashboardPage() {
                   onChange={(e) => setEditCompanyModal((c) => ({ ...c, name: e.target.value }))}
                 />
               </div>
-              <div className="form-group">
+              <div className="form-group mb-0">
                 <label className="form-label">Business Type</label>
                 <select
                   className="form-control"
@@ -2936,7 +2981,7 @@ export function AdminDashboardPage() {
                   {BUSINESS_TYPES.map((bt) => <option key={bt} value={bt}>{bt}</option>)}
                 </select>
               </div>
-              <div className="form-group">
+              <div className="form-group mb-0">
                 <label className="form-label">Short Profile</label>
                 <textarea
                   rows={2}
@@ -2946,7 +2991,7 @@ export function AdminDashboardPage() {
                 />
               </div>
               <div className="grid-2">
-                <div className="form-group">
+                <div className="form-group mb-0">
                   <label className="form-label">Listing Tier</label>
                   <select
                     className="form-control"
@@ -2960,7 +3005,7 @@ export function AdminDashboardPage() {
                     ))}
                   </select>
                 </div>
-                <div className="form-group">
+                <div className="form-group mb-0">
                   <label className="form-label">Tier Expiry Date</label>
                   <input
                     type="date"
@@ -2971,6 +3016,243 @@ export function AdminDashboardPage() {
                   />
                 </div>
               </div>
+
+              <div className="card card-body bg-light p-3">
+                <div className="fw-600 text-sm mb-2">Company Logo, Cover Banner &amp; Gallery Photos</div>
+                <div className="grid-2 mb-3">
+                  <div>
+                    <div className="text-xs fw-600 mb-1">Company Logo</div>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      {isRealImageUrl(editCompanyModal.logoUrl) && (
+                        <img
+                          src={editCompanyModal.logoUrl}
+                          alt="Logo preview"
+                          style={{ width: 52, height: 52, borderRadius: 8, objectFit: 'contain', backgroundColor: '#FFFFFF', padding: 2, border: '1px solid var(--color-border)' }}
+                        />
+                      )}
+                      <label className="btn btn-outline btn-sm bg-white" style={{ cursor: 'pointer' }}>
+                        <Upload size={13} /> {isRealImageUrl(editCompanyModal.logoUrl) ? 'Replace Logo' : 'Upload Logo'}
+                        <input
+                          type="file"
+                          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                          hidden
+                          onChange={(e) =>
+                            handleAdminImageFile(e, (url) =>
+                              setEditCompanyModal((c) => ({ ...c, logoUrl: url }))
+                            )
+                          }
+                        />
+                      </label>
+                      {isRealImageUrl(editCompanyModal.logoUrl) && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm text-danger"
+                          onClick={() => setEditCompanyModal((c) => ({ ...c, logoUrl: '' }))}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <div className="text-xs text-muted mt-1">
+                      Displays publicly on Gold, Platinum &amp; Silver cards and company pages (fitted proportionally without stretching).
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-xs fw-600 mb-1">Cover Banner</div>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      {isRealImageUrl(editCompanyModal.coverUrl) && (
+                        <img
+                          src={editCompanyModal.coverUrl}
+                          alt="Cover preview"
+                          style={{ width: 96, height: 56, borderRadius: 6, objectFit: 'contain', backgroundColor: '#FFFFFF', padding: 2, border: '1px solid var(--color-border)' }}
+                        />
+                      )}
+                      <label className="btn btn-outline btn-sm bg-white" style={{ cursor: 'pointer' }}>
+                        <Upload size={13} /> {isRealImageUrl(editCompanyModal.coverUrl) ? 'Replace Cover' : 'Upload Cover'}
+                        <input
+                          type="file"
+                          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                          hidden
+                          onChange={(e) =>
+                            handleAdminImageFile(e, (url) =>
+                              setEditCompanyModal((c) => ({ ...c, coverUrl: url }))
+                            )
+                          }
+                        />
+                      </label>
+                      {isRealImageUrl(editCompanyModal.coverUrl) && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm text-danger"
+                          onClick={() => setEditCompanyModal((c) => ({ ...c, coverUrl: '' }))}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <div className="text-xs text-muted mt-1">
+                      Displays publicly on Gold, Platinum &amp; Silver cards and company pages (fitted proportionally without stretching).
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <span className="text-xs fw-600">
+                      Gallery Photos ({(editCompanyModal.galleryImages || []).filter(isRealImageUrl).length})
+                    </span>
+                    <label className="btn btn-outline-primary btn-sm bg-white" style={{ cursor: 'pointer' }}>
+                      <Plus size={13} /> Add Gallery Photos (Multiple)
+                      <input
+                        type="file"
+                        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                        multiple
+                        hidden
+                        onChange={(e) =>
+                          handleAdminMultiImageFiles(e, (urls) =>
+                            setEditCompanyModal((c) => ({
+                              ...c,
+                              galleryImages: [...(c.galleryImages || []).filter(isRealImageUrl), ...urls]
+                            }))
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  {(editCompanyModal.galleryImages || []).filter(isRealImageUrl).length > 0 && (
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      {(editCompanyModal.galleryImages || [])
+                        .filter(isRealImageUrl)
+                        .map((img, gIdx) => (
+                          <div
+                            key={`${gIdx}-${img.slice(0, 24)}`}
+                            style={{ position: 'relative', width: 72, height: 54, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--color-border)', background: '#fff' }}
+                          >
+                            <img src={img} alt={`Gallery ${gIdx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <button
+                              type="button"
+                              aria-label={`Remove gallery image ${gIdx + 1}`}
+                              onClick={() =>
+                                setEditCompanyModal((c) => ({
+                                  ...c,
+                                  galleryImages: (c.galleryImages || []).filter(
+                                    (url) => isRealImageUrl(url) && url !== img
+                                  )
+                                }))
+                              }
+                              style={{
+                                position: 'absolute',
+                                top: 2,
+                                right: 2,
+                                background: 'rgba(15,23,42,0.75)',
+                                color: '#fff',
+                                border: 'none',
+                                borderRadius: 999,
+                                width: 18,
+                                height: 18,
+                                fontSize: 11,
+                                lineHeight: '16px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {(editCompanyModal.products?.length > 0 || editCompanyModal.certifications?.length > 0) && (
+                <div className="card card-body bg-light p-3">
+                  <div className="fw-600 text-sm mb-2">Upload Real Product &amp; Certificate Photos</div>
+
+                  {(editCompanyModal.products || []).map((prod) => (
+                    <div key={prod.id} className="d-flex align-items-center justify-content-between gap-2 py-2 border-bottom flex-wrap">
+                      <div className="d-flex align-items-center gap-2 min-w-0">
+                        {isRealImageUrl(prod.imageUrl) && (
+                          <img
+                            src={prod.imageUrl}
+                            alt={prod.name}
+                            style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover', border: '1px solid var(--color-border)' }}
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs fw-600 text-truncate">{prod.name}</div>
+                          <div className="text-xs text-muted">{prod.priceRange || 'Product'}</div>
+                        </div>
+                      </div>
+                      <label className="btn btn-outline btn-sm bg-white" style={{ cursor: 'pointer' }}>
+                        <Upload size={12} /> {isRealImageUrl(prod.imageUrl) ? 'Change Photo' : 'Upload Photo'}
+                        <input
+                          type="file"
+                          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                          hidden
+                          onChange={(e) =>
+                            handleAdminImageFile(e, async (url) => {
+                              try {
+                                const updatedComp = await CompanyController.saveProduct(editCompanyModal.id, {
+                                  ...prod,
+                                  imageUrl: url
+                                });
+                                if (updatedComp) setEditCompanyModal({ ...updatedComp });
+                                await loadCoreAndActiveTab();
+                                showToast({ type: 'success', message: `Updated photo for ${prod.name}.` });
+                              } catch (err) {
+                                showToast({ type: 'error', message: err?.message || 'Unable to upload product photo.' });
+                              }
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                  ))}
+
+                  {(editCompanyModal.certifications || []).map((cert, cIdx) => (
+                    <div key={cert.id} className="d-flex align-items-center justify-content-between gap-2 py-2 flex-wrap">
+                      <div className="d-flex align-items-center gap-2 min-w-0">
+                        {isRealImageUrl(cert.imageUrl) && (
+                          <img
+                            src={cert.imageUrl}
+                            alt={cert.name || `Cert ${cIdx + 1}`}
+                            style={{ width: 40, height: 32, borderRadius: 4, objectFit: 'cover', border: '1px solid var(--color-border)' }}
+                          />
+                        )}
+                        <div className="text-xs fw-600 text-truncate">
+                          Cert: {cert.name || `Certificate #${cIdx + 1}`}
+                        </div>
+                      </div>
+                      <label className="btn btn-outline btn-sm bg-white" style={{ cursor: 'pointer' }}>
+                        <Upload size={12} /> {isRealImageUrl(cert.imageUrl) ? 'Change Cert Photo' : 'Upload Cert Photo'}
+                        <input
+                          type="file"
+                          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                          hidden
+                          onChange={(e) =>
+                            handleAdminImageFile(e, async (url) => {
+                              try {
+                                const updatedComp = await CompanyController.saveCertification(editCompanyModal.id, {
+                                  ...cert,
+                                  imageUrl: url
+                                });
+                                if (updatedComp) setEditCompanyModal({ ...updatedComp });
+                                await loadCoreAndActiveTab();
+                                showToast({ type: 'success', message: `Updated certificate image.` });
+                              } catch (err) {
+                                showToast({ type: 'error', message: err?.message || 'Unable to upload certificate image.' });
+                              }
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
                 Update Business
               </button>

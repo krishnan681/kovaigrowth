@@ -29,6 +29,16 @@ export function truncateText(text, maxLength = 120) {
   return `${text.slice(0, maxLength).trim()}...`;
 }
 
+/**
+ * Formats a user's display name or email prefix and appends "..." when longer than maxLength.
+ */
+export function formatDisplayUserName(user, maxLength = 12) {
+  const full = String(user?.fullName || '').trim().replace(/\s+/g, ' ');
+  const emailLocal = user?.email ? String(user.email).split('@')[0].trim() : '';
+  const raw = full || emailLocal || String(user?.mobile || '').trim() || 'Account';
+  return truncateText(raw, maxLength);
+}
+
 export function getInitials(name) {
   if (!name) return 'CB';
   const words = name.trim().split(/\s+/);

@@ -50,7 +50,7 @@ export const PATH_A_DISCOVERY_OPTIONS = [
 export const PATH_A_PRIORITY_OPTIONS = [
   'Nearby location',
   'Affordable pricing',
-  'Customer reviews & ratings',
+  'Verified & trusted quality',
   'Trusted businesses',
   'Quick contact and response',
   'Variety of options'
