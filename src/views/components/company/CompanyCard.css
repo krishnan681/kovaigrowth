@@ -267,6 +267,19 @@
   right: 0.5rem;
 }
 
+.sg-free-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.sg-free-fav-btn {
+  width: 28px;
+  height: 28px;
+  background-color: #FFFFFF;
+}
+
 .search-grid-card .company-card-body {
   padding: 0.78rem 0.88rem 0.86rem;
   gap: 0.4rem;

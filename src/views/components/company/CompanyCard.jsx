@@ -182,38 +182,61 @@ export function CompanyCard({
 
     return (
       <>
-        <article className={`card card-hover company-card search-grid-card ${cardSurfaceClass}`}>
-        <div className={`company-card-cover-wrap ${hasRealCoverImage ? 'company-card-cover-wrap-real' : ''}`}>
-          <CompanyDetailTrigger
-            canOpen={canOpenDetails}
-            to={`/company/${company.slug}`}
-            className={`company-card-cover ${hasRealCoverImage ? 'company-card-cover-real' : 'img-hover-zoom'}`}
-            onBlockedClick={handleGuestDetailsClick}
-            asDiv
-          >
-            {effectiveCoverUrl && (
-              <img
-                src={effectiveCoverUrl}
-                alt={`${company.name}, Coimbatore`}
-                loading="lazy"
-              />
-            )}
-          </CompanyDetailTrigger>
+        <article className={`card card-hover company-card search-grid-card ${cardSurfaceClass} ${!isPlanActive ? 'company-card-free' : ''}`}>
+        {isPlanActive && (
+          <div className={`company-card-cover-wrap ${hasRealCoverImage ? 'company-card-cover-wrap-real' : ''}`}>
+            <CompanyDetailTrigger
+              canOpen={canOpenDetails}
+              to={`/company/${company.slug}`}
+              className={`company-card-cover ${hasRealCoverImage ? 'company-card-cover-real' : 'img-hover-zoom'}`}
+              onBlockedClick={handleGuestDetailsClick}
+              asDiv
+            >
+              {effectiveCoverUrl && (
+                <img
+                  src={effectiveCoverUrl}
+                  alt={`${company.name}, Coimbatore`}
+                  loading="lazy"
+                />
+              )}
+            </CompanyDetailTrigger>
 
-          {coverStatusBadge}
+            {coverStatusBadge}
 
-          <button
-            type="button"
-            className={`fav-icon-btn company-cover-fav-btn ${fav ? 'active' : ''}`}
-            onClick={handleToggleFav}
-            aria-label={fav ? `Remove ${company.name} from favourites` : `Save ${company.name} to favourites`}
-            title={fav ? 'Remove from Favourites' : 'Save to Favourites'}
-          >
-            <Heart size={14} fill={fav ? 'currentColor' : 'none'} />
-          </button>
-        </div>
+            <button
+              type="button"
+              className={`fav-icon-btn company-cover-fav-btn ${fav ? 'active' : ''}`}
+              onClick={handleToggleFav}
+              aria-label={fav ? `Remove ${company.name} from favourites` : `Save ${company.name} to favourites`}
+              title={fav ? 'Remove from Favourites' : 'Save to Favourites'}
+            >
+              <Heart size={14} fill={fav ? 'currentColor' : 'none'} />
+            </button>
+          </div>
+        )}
 
         <div className="company-card-body">
+          {!isPlanActive && (
+            <div className="sg-free-top-row">
+              {company.isVerified ? (
+                <span className="company-cover-status-pill status-verified">Verified</span>
+              ) : company.isFeatured ? (
+                <span className="company-cover-status-pill status-featured">Featured</span>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                className={`fav-icon-btn sg-free-fav-btn ${fav ? 'active' : ''}`}
+                onClick={handleToggleFav}
+                aria-label={fav ? `Remove ${company.name} from favourites` : `Save ${company.name} to favourites`}
+                title={fav ? 'Remove from Favourites' : 'Save to Favourites'}
+              >
+                <Heart size={14} fill={fav ? 'currentColor' : 'none'} />
+              </button>
+            </div>
+          )}
+
           <CompanyDetailTrigger
             canOpen={canOpenDetails}
             to={`/company/${company.slug}`}
@@ -297,43 +320,45 @@ export function CompanyCard({
   return (
     <>
     <article
-      className={`card card-hover company-card ${isList ? 'company-card-list' : ''} ${cardSurfaceClass}`}
+      className={`card card-hover company-card ${isList ? 'company-card-list' : ''} ${cardSurfaceClass} ${!isPlanActive ? 'company-card-free' : ''}`}
     >
-      <div
-        className={`company-card-cover-wrap ${isList ? 'company-card-thumb-side' : ''} ${hasRealCoverImage ? 'company-card-cover-wrap-real' : ''}`}
-      >
-        <CompanyDetailTrigger
-          canOpen={canOpenDetails}
-          to={`/company/${company.slug}`}
-          className={`company-card-cover ${hasRealCoverImage ? 'company-card-cover-real' : 'img-hover-zoom'}`}
-          onBlockedClick={handleGuestDetailsClick}
-          asDiv
+      {isPlanActive && (
+        <div
+          className={`company-card-cover-wrap ${isList ? 'company-card-thumb-side' : ''} ${hasRealCoverImage ? 'company-card-cover-wrap-real' : ''}`}
         >
-          {effectiveCoverUrl && (
-            <img
-              src={effectiveCoverUrl}
-              alt={`${company.name}, Coimbatore`}
-              loading="lazy"
-            />
+          <CompanyDetailTrigger
+            canOpen={canOpenDetails}
+            to={`/company/${company.slug}`}
+            className={`company-card-cover ${hasRealCoverImage ? 'company-card-cover-real' : 'img-hover-zoom'}`}
+            onBlockedClick={handleGuestDetailsClick}
+            asDiv
+          >
+            {effectiveCoverUrl && (
+              <img
+                src={effectiveCoverUrl}
+                alt={`${company.name}, Coimbatore`}
+                loading="lazy"
+              />
+            )}
+          </CompanyDetailTrigger>
+
+          {primaryCat && (
+            <div className="company-cover-badges">
+              <span className="company-cover-cat-pill">{primaryCat}</span>
+            </div>
           )}
-        </CompanyDetailTrigger>
 
-        {primaryCat && (
-          <div className="company-cover-badges">
-            <span className="company-cover-cat-pill">{primaryCat}</span>
-          </div>
-        )}
-
-        <button
-          type="button"
-          className={`fav-icon-btn company-cover-fav-btn ${fav ? 'active' : ''}`}
-          onClick={handleToggleFav}
-          aria-label={fav ? `Remove ${company.name} from favourites` : `Save ${company.name} to favourites`}
-          title={fav ? 'Remove from Favourites' : 'Save to Favourites'}
-        >
-          <Heart size={15} fill={fav ? 'currentColor' : 'none'} />
-        </button>
-      </div>
+          <button
+            type="button"
+            className={`fav-icon-btn company-cover-fav-btn ${fav ? 'active' : ''}`}
+            onClick={handleToggleFav}
+            aria-label={fav ? `Remove ${company.name} from favourites` : `Save ${company.name} to favourites`}
+            title={fav ? 'Remove from Favourites' : 'Save to Favourites'}
+          >
+            <Heart size={15} fill={fav ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+      )}
 
       <div className="company-card-body">
         <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
@@ -344,6 +369,17 @@ export function CompanyCard({
           <div className="d-flex align-items-center gap-1 flex-wrap">
             {isPlanActive && <PaidPlanBadge paymentPlan={company.paymentPlan} />}
             {company.isVerified && <VerifiedBadge />}
+            {!isPlanActive && (
+              <button
+                type="button"
+                className={`fav-icon-btn sg-free-fav-btn ${fav ? 'active' : ''}`}
+                onClick={handleToggleFav}
+                aria-label={fav ? `Remove ${company.name} from favourites` : `Save ${company.name} to favourites`}
+                title={fav ? 'Remove from Favourites' : 'Save to Favourites'}
+              >
+                <Heart size={14} fill={fav ? 'currentColor' : 'none'} />
+              </button>
+            )}
           </div>
         </div>
 
